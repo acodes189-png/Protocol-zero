@@ -146,7 +146,7 @@ const reviveBeacon = new ReviveBeacon(scene);
 const weaponCrate = new WeaponCrate(scene);
 const sharedAssets = getSharedAssets();
 
-let viewmodel = new WeaponViewmodel(camera, 0x00f0ff);
+let viewmodel = new WeaponViewmodel(camera, 0x2563eb);
 let teammateAvatar = null;
 
 window.addEventListener('resize', () => {
@@ -557,10 +557,10 @@ const net = new NetworkManager({
 
     // Build viewmodel & teammate avatar with proper role colors
     camera.remove(viewmodel.root);
-    viewmodel = new WeaponViewmodel(camera, role === 'host' ? 0x00f0ff : 0xff7b00);
+    viewmodel = new WeaponViewmodel(camera, role === 'host' ? 0x2563eb : 0xea580c);
 
     if (teammateAvatar) scene.remove(teammateAvatar.root);
-    teammateAvatar = new TeammateAvatar(scene, role === 'client'); // If I'm client, teammate is Host (cyan)
+    teammateAvatar = new TeammateAvatar(scene, role === 'client'); // If I'm client, teammate is Host (cobalt blue)
 
     el.lobbyOverlay.classList.add('hidden');
     el.teammatePanel.classList.remove('hidden');
@@ -569,7 +569,7 @@ const net = new NetworkManager({
     stopRadioComms();
     el.hudWaveLabel.textContent = 'WAVE';
     el.hudEnemiesLabel.textContent = 'HOSTILES';
-    el.roleBadge.textContent = role === 'host' ? 'HOST // CYAN UNIT' : 'CLIENT // ORANGE UNIT';
+    el.roleBadge.textContent = role === 'host' ? 'HOST // BLUE UNIT' : 'CLIENT // ORANGE UNIT';
     el.tmDot.style.background = role === 'host' ? 'var(--orange)' : 'var(--cyan)';
     el.tmHpFill.className = `bar-fill ${role === 'host' ? 'fill-orange' : 'fill-cyan'}`;
 
@@ -2085,7 +2085,7 @@ function startStoryCampaign() {
   role = 'host';
 
   camera.remove(viewmodel.root);
-  viewmodel = new WeaponViewmodel(camera, 0x00f0ff);
+  viewmodel = new WeaponViewmodel(camera, 0x2563eb);
   if (teammateAvatar) {
     scene.remove(teammateAvatar.root);
     teammateAvatar = null;

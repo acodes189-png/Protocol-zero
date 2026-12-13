@@ -11,20 +11,20 @@ export function getSharedAssets() {
     // Hit flash
     flashMat: new THREE.MeshBasicMaterial({ color: 0xffffff }),
 
-    // Stalker Quad-Thruster Recon Drone
+    // Stalker Quad-Thruster Recon Drone (brushed white/grey composite + charcoal pods + crimson eye)
     stalkerChassisGeo: new THREE.BoxGeometry(0.68, 0.28, 0.88),
     stalkerCowlGeo: new THREE.BoxGeometry(0.46, 0.14, 0.56),
     stalkerWingGeo: new THREE.BoxGeometry(0.55, 0.08, 0.26),
     stalkerPodGeo: new THREE.CylinderGeometry(0.14, 0.16, 0.18, 6),
     stalkerRotorGeo: new THREE.TorusGeometry(0.24, 0.035, 4, 8),
     stalkerLensGeo: new THREE.CylinderGeometry(0.11, 0.11, 0.1, 8),
-    stalkerMat: new THREE.MeshLambertMaterial({ color: 0x384152 }),
-    stalkerAccentMat: new THREE.MeshLambertMaterial({ color: 0xb91c1c }),
-    stalkerCoreMat: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
-    stalkerRotorMat: new THREE.MeshBasicMaterial({ color: 0x94a3b8 }),
-    stalkerTelegraphMat: new THREE.MeshBasicMaterial({ color: 0xffb84d }),
+    stalkerMat: new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }),
+    stalkerAccentMat: new THREE.MeshLambertMaterial({ color: 0x1e293b }),
+    stalkerCoreMat: new THREE.MeshBasicMaterial({ color: 0xdc2626 }),
+    stalkerRotorMat: new THREE.MeshBasicMaterial({ color: 0x475569 }),
+    stalkerTelegraphMat: new THREE.MeshBasicMaterial({ color: 0xf59e0b }),
 
-    // Sentinel Tripod Walker
+    // Sentinel Tripod Walker (desert-tan + gunmetal plating + subtle red targeting laser)
     tripodBodyGeo: new THREE.CylinderGeometry(0.48, 0.6, 0.62, 8),
     tripodGyroGeo: new THREE.OctahedronGeometry(0.28, 0),
     tripodFinGeo: new THREE.BoxGeometry(0.08, 0.42, 0.48),
@@ -34,12 +34,12 @@ export function getSharedAssets() {
     tripodKneeGeo: new THREE.BoxGeometry(0.22, 0.22, 0.22),
     tripodShinGeo: new THREE.BoxGeometry(0.14, 0.96, 0.14),
     tripodFootGeo: new THREE.BoxGeometry(0.28, 0.1, 0.34),
-    tripodMat: new THREE.MeshLambertMaterial({ color: 0x4c1d95 }),
+    tripodMat: new THREE.MeshLambertMaterial({ color: 0xb49a78 }),
     tripodTrimMat: new THREE.MeshLambertMaterial({ color: 0x334155 }),
-    tripodEyeMat: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
-    tripodLineMat: new THREE.LineBasicMaterial({ color: 0xef4444 }),
+    tripodEyeMat: new THREE.MeshBasicMaterial({ color: 0xdc2626 }),
+    tripodLineMat: new THREE.LineBasicMaterial({ color: 0xdc2626 }),
 
-    // Juggernaut & Warden Prime Mech
+    // Juggernaut & Warden Prime Mech (charcoal-steel + hazard-amber + glowing amber/orange core)
     jugTorsoGeo: new THREE.BoxGeometry(1.7, 1.35, 1.08),
     jugChestPlateGeo: new THREE.BoxGeometry(1.55, 0.38, 0.22),
     jugHeadGeo: new THREE.BoxGeometry(0.58, 0.42, 0.56),
@@ -54,16 +54,17 @@ export function getSharedAssets() {
     jugCavityGeo: new THREE.BoxGeometry(0.86, 0.62, 0.16),
     jugCoreGeo: new THREE.BoxGeometry(0.68, 0.48, 0.18),
     jugCageBarGeo: new THREE.BoxGeometry(0.86, 0.06, 0.06),
-    jugMat: new THREE.MeshLambertMaterial({ color: 0xc2410c }),
-    jugDarkMat: new THREE.MeshLambertMaterial({ color: 0x222834 }),
+    jugMat: new THREE.MeshLambertMaterial({ color: 0x1f2937 }),
+    jugDarkMat: new THREE.MeshLambertMaterial({ color: 0x1e293b }),
     jugSteelMat: new THREE.MeshLambertMaterial({ color: 0x475569 }),
-    jugCoreMat: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+    jugAmberMat: new THREE.MeshLambertMaterial({ color: 0xd97706 }),
+    jugCoreMat: new THREE.MeshBasicMaterial({ color: 0xf97316 }),
 
-    // Warden Prime Boss (dark crimson + gold + shoulder cannons)
-    wardenMat: new THREE.MeshLambertMaterial({ color: 0x7f1d1d }),
+    // Warden Prime Boss (charcoal-steel + hazard-amber + crimson shoulder accents)
+    wardenMat: new THREE.MeshLambertMaterial({ color: 0x1f2937 }),
     wardenGoldMat: new THREE.MeshLambertMaterial({ color: 0xd97706 }),
     wardenShoulderGeo: new THREE.BoxGeometry(0.44, 0.44, 1.05),
-    wardenCannonGlowMat: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+    wardenCannonGlowMat: new THREE.MeshBasicMaterial({ color: 0xf59e0b }),
 
     // Shielded Data Cores (Stage 2)
     corePedestalGeo: new THREE.BoxGeometry(1.12, 0.28, 1.12),
@@ -200,13 +201,13 @@ export class WeaponViewmodel {
     this.basePos = new THREE.Vector3(0.27, -0.23, -0.44);
     this.gun.position.copy(this.basePos);
 
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1e2530 });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x10141b });
-    const steelMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x27272a });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
+    const polymerTanMat = new THREE.MeshLambertMaterial({ color: 0xa8a29e });
     const reticleMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
     this.accentMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
-    const carbine = buildTacticalCarbine(bodyMat, darkMat, steelMat, this.accentMat, reticleMat);
+    const carbine = buildTacticalCarbine(bodyMat, darkMat, polymerTanMat, this.accentMat, reticleMat);
     this.gun.add(carbine.group);
     this.boltSlide = carbine.boltSlide;
     this.boltBaseZ = -0.04;
@@ -314,12 +315,12 @@ export class TeammateAvatar {
     this.root = new THREE.Group();
     scene.add(this.root);
 
-    const accentHex = isHostTeammate ? 0x38bdf8 : 0xf59e0b;
-    const accentCss = isHostTeammate ? '#38bdf8' : '#f59e0b';
+    const accentHex = isHostTeammate ? 0x2563eb : 0xea580c;
+    const accentCss = isHostTeammate ? '#2563eb' : '#ea580c';
 
-    const armorMat = new THREE.MeshLambertMaterial({ color: 0x26303d });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x13171f });
-    const steelMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const armorMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const steelMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
     const accentMat = new THREE.MeshBasicMaterial({ color: accentHex });
     const reticleMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
 
@@ -362,9 +363,9 @@ export class TeammateAvatar {
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.2), darkMat);
     pack.position.set(0, 1.22, 0.26);
     const padGeo = new THREE.BoxGeometry(0.22, 0.22, 0.28);
-    const padL = new THREE.Mesh(padGeo, armorMat);
+    const padL = new THREE.Mesh(padGeo, accentMat);
     padL.position.set(-0.4, 1.46, 0);
-    const padR = new THREE.Mesh(padGeo, armorMat);
+    const padR = new THREE.Mesh(padGeo, accentMat);
     padR.position.set(0.4, 1.46, 0);
     this.bodyPivot.add(torso, chestRig, chestStripe, pouchL, pouchR, pack, padL, padR);
 
@@ -617,7 +618,7 @@ export function createEnemyVisual(type, id) {
       [0.72, 0.12, 0.36],
     ];
     for (const [px, py, pz] of podCoords) {
-      const pod = new THREE.Mesh(assets.stalkerPodGeo, assets.jugDarkMat);
+      const pod = new THREE.Mesh(assets.stalkerPodGeo, assets.stalkerAccentMat);
       pod.position.set(px, py, pz);
       pod.userData = { enemyId: id, isWeakpoint: false };
       const rotor = new THREE.Mesh(assets.stalkerRotorGeo, assets.stalkerRotorMat);
@@ -703,10 +704,10 @@ export function createEnemyVisual(type, id) {
     flashTarget = housing;
     baseFlashMat = assets.tripodMat;
   } else {
-    // Broad-Shouldered Bipedal Combat Mech (Juggernaut / Warden Prime Boss)
+    // Broad-Shouldered Bipedal Combat Mech (charcoal-steel + hazard-amber + amber/orange core)
     const isBoss = type === 'warden';
     const armorMat = isBoss ? assets.wardenMat : assets.jugMat;
-    const pauldronMat = isBoss ? assets.wardenGoldMat : assets.jugMat;
+    const pauldronMat = assets.jugAmberMat;
 
     const torso = new THREE.Mesh(assets.jugTorsoGeo, armorMat);
     torso.position.y = 2.02;
