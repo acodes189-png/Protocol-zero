@@ -37,6 +37,8 @@ const el = {
   btnDiffVeteran: document.getElementById('btn-diff-veteran'),
   btnDiffNightmare: document.getElementById('btn-diff-nightmare'),
   diffSummary: document.getElementById('diff-summary'),
+  btnMusicLobby: document.getElementById('btn-music-lobby'),
+  btnMusicHud: document.getElementById('btn-music-hud'),
   btnStory: document.getElementById('btn-story'),
   btnHost: document.getElementById('btn-host'),
   hostRoomBox: document.getElementById('host-room-box'),
@@ -255,6 +257,57 @@ function setLobbyDifficulty(diffId) {
     el.diffSummary.textContent = DIFFICULTY_SETTINGS[diffId].summary;
   }
   updateDifficultyBadges(diffId);
+  audio.setMusicDifficulty(diffId);
+}
+
+function updateMusicToggleUI() {
+  const enabled = audio.isMusicEnabled();
+  const label = enabled ? 'MUSIC: ON' : 'MUSIC: OFF';
+  for (const btn of [el.btnMusicLobby, el.btnMusicHud]) {
+    if (!btn) continue;
+    btn.textContent = label;
+    btn.classList.toggle('muted', !enabled);
+  }
+}
+
+function handleMusicToggle(e) {
+  e?.stopPropagation?.();
+  audio.unlock();
+  audio.toggleMusicMute();
+  updateMusicToggleUI();
+}
+
+function syncMusicState(localP = null) {
+  audio.setMusicDifficulty(activeDifficulty);
+  if (matchPhase === 'lobby') {
+    audio.setMusicContext('lobby', false);
+    return;
+  }
+  if (matchPhase === 'gameover') {
+    audio.setMusicContext('ended', false);
+    return;
+  }
+  const combatActive = isControlActive();
+  if (!combatActive) {
+    audio.setMusicContext('paused', false);
+    return;
+  }
+  const activeLocal =
+    localP ||
+    (gameMode === 'story'
+      ? sim.players.host
+      : role === 'host'
+        ? sim.players.host
+        : clientState.players.client);
+  const maxHp = activeLocal?.maxHp || getDiff().playerMaxHp;
+  const lowHp = !!(activeLocal && activeLocal.hp > 0 && activeLocal.hp < maxHp * 0.3);
+  const bossActive = !!(
+    gameMode === 'story' &&
+    story.chapterIndex === 3 &&
+    story.bossId &&
+    sim.enemies.has(story.bossId)
+  );
+  audio.setMusicContext('combat', lowHp || bossActive);
 }
 
 const hostRaycaster = new THREE.Raycaster();
@@ -558,6 +611,8 @@ function resetMatchState() {
   inputSeq.reload = 0;
   prevLocalHp = getDiff().playerMaxHp;
   updateDifficultyBadges(activeDifficulty);
+  audio.resetMusicSequence();
+  syncMusicState();
 
   const mySpawnX = role === 'host' ? -5 : 5;
   clientPredictedPos.set(mySpawnX, 0, 19);
@@ -651,6 +706,7 @@ const net = new NetworkManager({
         clientState.players.client.name = localName;
       }
       if (teammateAvatar) teammateAvatar.setName(remoteName);
+      syncMusicState();
       return;
     }
 
@@ -699,6 +755,18 @@ const net = new NetworkManager({
 });
 
 // ---------- Lobby & UI Events ----------
+window.addEventListener(
+  'pointerdown',
+  () => {
+    audio.unlock();
+    syncMusicState();
+  },
+  { once: true }
+);
+
+el.btnMusicLobby?.addEventListener('click', handleMusicToggle);
+el.btnMusicHud?.addEventListener('click', handleMusicToggle);
+
 for (const btn of [el.btnDiffRecruit, el.btnDiffVeteran, el.btnDiffNightmare]) {
   btn?.addEventListener('click', () => {
     setLobbyDifficulty(btn.dataset.diff);
@@ -805,6 +873,8 @@ function returnToMainMenu() {
   el.btnJoin.disabled = false;
   setLobbyError('');
   el.lobbyOverlay.classList.remove('hidden');
+  audio.resetMusicSequence();
+  syncMusicState();
 }
 
 el.btnBackLobby.addEventListener('click', returnToMainMenu);
@@ -845,6 +915,7 @@ document.addEventListener('pointerlockchange', () => {
       el.pointerOverlay.classList.remove('hidden');
     }
   }
+  syncMusicState();
 });
 
 window.addEventListener('blur', () => {
@@ -888,6 +959,9 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyR':
       inputSeq.reload++;
+      break;
+    case 'KeyM':
+      handleMusicToggle();
       break;
   }
 });
@@ -2077,7 +2151,7 @@ function updateCoopReviveAndGameOver(dt) {
         downedP.downed = false;
         downedP.downedTimer = 0;
         downedP.reviveProgress = 0;
-        downedP.hp = Math.round(PLAYER.MAX_HP * PLAYER.REVIVE_HP_RATIO);
+        downedP.hp = Math.round((downedP.maxHp || getDiff().playerMaxHp) * PLAYER.REVIVE_HP_RATIO);
         emitEvent({ k: 'revive', who: downedP.id, name: downedP.name });
       }
     } else {
@@ -2091,6 +2165,7 @@ function updateCoopReviveAndGameOver(dt) {
 
 function triggerGameOverOnHost() {
   matchPhase = 'gameover';
+  syncMusicState();
   setTouchOverlayVisible(false);
   if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
   emitEvent({
@@ -2203,6 +2278,8 @@ function startStoryCampaign() {
   inputSeq.reload = 0;
   prevLocalHp = getDiff().playerMaxHp;
   updateDifficultyBadges(activeDifficulty);
+  audio.resetMusicSequence();
+  syncMusicState();
 
   el.lobbyOverlay.classList.add('hidden');
   el.storyEndOverlay.classList.add('hidden');
@@ -2331,6 +2408,8 @@ function retryCurrentStoryChapter() {
   inputSeq.reload = 0;
   prevLocalHp = getDiff().playerMaxHp;
   updateDifficultyBadges(activeDifficulty);
+  audio.resetMusicSequence();
+  syncMusicState();
   el.storyEndOverlay.classList.add('hidden');
   if (isTouchDevice) {
     el.pointerOverlay.classList.add('hidden');
@@ -2367,6 +2446,7 @@ function completeCurrentStoryChapter() {
 
 function triggerStoryMissionFailed() {
   matchPhase = 'gameover';
+  syncMusicState();
   setTouchOverlayVisible(false);
   if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
   audio.playDowned();
@@ -2387,6 +2467,7 @@ function triggerStoryMissionFailed() {
 
 function triggerStoryMissionComplete() {
   matchPhase = 'gameover';
+  syncMusicState();
   setTouchOverlayVisible(false);
   if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
   audio.playRevive();
@@ -2560,6 +2641,7 @@ function handleClientEvent(ev) {
       activeDifficulty = ev.df;
     }
     matchPhase = 'gameover';
+    syncMusicState();
     setTouchOverlayVisible(false);
     if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
     showGameOverModal(
@@ -2977,6 +3059,7 @@ function animate(now) {
       weaponCrate.update(dt, sim.crate.active, sim.crate.x, sim.crate.y, sim.crate.z, sim.crate.weaponId);
       effects.syncOrbs(sim.orbs);
       updateHUD(lp, sim.players.client, story.chapterIndex + 1, sim.enemies.size);
+      syncMusicState(lp);
     } else if (role === 'host') {
       // 1. Update Host & Client players
       const hostInput = {
@@ -3044,6 +3127,7 @@ function animate(now) {
       weaponCrate.update(dt, sim.crate.active, sim.crate.x, sim.crate.y, sim.crate.z, sim.crate.weaponId);
       effects.syncOrbs(sim.orbs);
       updateHUD(lp, ally, sim.wave, sim.enemies.size + sim.spawnQueue.length);
+      syncMusicState(lp);
     } else {
       // CLIENT MODE: Stream inputs & interpolate authoritative snapshot
       const shootingNow = activeShoot;
@@ -3171,9 +3255,11 @@ function animate(now) {
       );
       effects.syncOrbs(clientState.orbs);
       updateHUD(lp, ally, clientState.wave, clientState.enemiesRemaining);
+      syncMusicState(lp);
     }
   } else {
     // Slow scenic orbit in lobby / gameover background
+    syncMusicState();
     const angle = timeSec * 0.14;
     camera.position.set(Math.sin(angle) * 24, 11.5, Math.cos(angle) * 24);
     camera.lookAt(0, 2, 0);

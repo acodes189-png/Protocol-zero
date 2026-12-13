@@ -75,6 +75,7 @@ html, body {
 .lobby-card,
 .prompt-card,
 .gameover-card {
+  position: relative;
   background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: 2px;
@@ -528,6 +529,43 @@ input[type="text"]:focus {
 
 #hud-disconnect,
 #hud-disconnect * {
+  pointer-events: auto;
+}
+
+.btn-music-toggle {
+  background: var(--panel-hud);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  padding: 6px 10px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.btn-music-toggle:hover {
+  border-color: var(--cyan);
+}
+
+.btn-music-toggle.muted {
+  color: var(--text-dim);
+  border-color: var(--border);
+}
+
+.btn-music-lobby {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+#btn-music-hud {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 25;
   pointer-events: auto;
 }
 
@@ -1237,6 +1275,13 @@ body.touch-device .teammate-panel {
   .hud-top {
     top: 8px;
     gap: 6px;
+  }
+  .btn-music-lobby,
+  #btn-music-hud {
+    top: 8px;
+    right: 8px;
+    padding: 4px 7px;
+    font-size: 9px;
   }
   .hud-chip {
     min-width: 58px;
