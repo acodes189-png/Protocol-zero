@@ -1,5 +1,9 @@
 import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
-import { ENEMY_TYPES, PLAYER, WEAPONS } from './config.js';
+import { ARENA, ENEMY_TYPES, OPERATOR_SKINS, PLAYER, WEAPONS } from './config.js';
+
+export function getOperatorSkin(skinId) {
+  return OPERATOR_SKINS[skinId] || OPERATOR_SKINS.STANDARD_ISSUE;
+}
 
 // Shared geometries & materials cache (zero per-spawn allocations)
 let shared = null;
@@ -192,7 +196,7 @@ function buildTacticalCarbine(bodyMat, darkMat, steelMat, accentMat, reticleMat)
 }
 
 export class WeaponViewmodel {
-  constructor(camera, accentColor) {
+  constructor(camera, accentColor, skinId = 'STANDARD_ISSUE') {
     this.root = new THREE.Group();
     this.gun = new THREE.Group();
     this.root.add(this.gun);
@@ -201,13 +205,20 @@ export class WeaponViewmodel {
     this.basePos = new THREE.Vector3(0.27, -0.23, -0.44);
     this.gun.position.copy(this.basePos);
 
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x27272a });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
-    const polymerTanMat = new THREE.MeshLambertMaterial({ color: 0xa8a29e });
-    const reticleMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const skin = getOperatorSkin(skinId);
+    this.bodyMat = new THREE.MeshLambertMaterial({ color: skin.rifleBody });
+    this.darkMat = new THREE.MeshLambertMaterial({ color: skin.trim });
+    this.polymerMat = new THREE.MeshLambertMaterial({ color: skin.rifleAccent });
+    this.reticleMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
     this.accentMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
-    const carbine = buildTacticalCarbine(bodyMat, darkMat, polymerTanMat, this.accentMat, reticleMat);
+    const carbine = buildTacticalCarbine(
+      this.bodyMat,
+      this.darkMat,
+      this.polymerMat,
+      this.accentMat,
+      this.reticleMat
+    );
     this.gun.add(carbine.group);
     this.boltSlide = carbine.boltSlide;
     this.boltBaseZ = -0.04;
@@ -226,6 +237,13 @@ export class WeaponViewmodel {
     this.bobTimer = 0;
     this.recoil = 0;
     this.flashTimer = 0;
+  }
+
+  setSkin(skinId) {
+    const skin = getOperatorSkin(skinId);
+    this.bodyMat.color.setHex(skin.rifleBody);
+    this.darkMat.color.setHex(skin.trim);
+    this.polymerMat.color.setHex(skin.rifleAccent);
   }
 
   getWorldMuzzlePos(outVec) {
@@ -310,91 +328,222 @@ function makeNameSprite(name, accentCss) {
   return sprite;
 }
 
+function buildArticulatedOperatorMesh(skin) {
+  const mats = {
+    armorMat: new THREE.MeshLambertMaterial({ color: skin.armor }),
+    darkMat: new THREE.MeshLambertMaterial({ color: skin.trim }),
+    steelMat: new THREE.MeshLambertMaterial({ color: skin.rig }),
+    accentMat: new THREE.MeshBasicMaterial({ color: skin.visor }),
+    rifleBodyMat: new THREE.MeshLambertMaterial({ color: skin.rifleBody }),
+    rifleAccentMat: new THREE.MeshLambertMaterial({ color: skin.rifleAccent }),
+    reticleMat: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+  };
+
+  const bodyPivot = new THREE.Group();
+
+  // Articulated Legs with Knee Guards & Boots
+  const thighGeo = new THREE.BoxGeometry(0.22, 0.42, 0.24);
+  const shinGeo = new THREE.BoxGeometry(0.2, 0.4, 0.22);
+  const bootGeo = new THREE.BoxGeometry(0.23, 0.12, 0.3);
+
+  const buildLeg = (xOff) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(xOff, 0.84, 0);
+    const thigh = new THREE.Mesh(thighGeo, mats.armorMat);
+    thigh.position.y = -0.21;
+    const shin = new THREE.Mesh(shinGeo, mats.darkMat);
+    shin.position.y = -0.58;
+    const boot = new THREE.Mesh(bootGeo, mats.steelMat);
+    boot.position.set(0, -0.78, -0.03);
+    pivot.add(thigh, shin, boot);
+    return pivot;
+  };
+
+  const leftLegPivot = buildLeg(-0.17);
+  const rightLegPivot = buildLeg(0.17);
+  bodyPivot.add(leftLegPivot, rightLegPivot);
+
+  // Chest Rig, Pouches, Shoulder Pads & Backpack (grouped on upperBody for breathing animation)
+  const upperBodyPivot = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.36), mats.armorMat);
+  torso.position.y = 1.2;
+  const chestRig = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.38, 0.4), mats.darkMat);
+  chestRig.position.y = 1.24;
+  const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.42), mats.accentMat);
+  chestStripe.position.y = 1.32;
+  const pouchL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.1), mats.steelMat);
+  pouchL.position.set(-0.16, 1.06, -0.21);
+  const pouchR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.1), mats.steelMat);
+  pouchR.position.set(0.16, 1.06, -0.21);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.2), mats.darkMat);
+  pack.position.set(0, 1.22, 0.26);
+  const padGeo = new THREE.BoxGeometry(0.22, 0.22, 0.28);
+  const padL = new THREE.Mesh(padGeo, mats.accentMat);
+  padL.position.set(-0.4, 1.46, 0);
+  const padR = new THREE.Mesh(padGeo, mats.accentMat);
+  padR.position.set(0.4, 1.46, 0);
+  upperBodyPivot.add(torso, chestRig, chestStripe, pouchL, pouchR, pack, padL, padR);
+
+  // Tactical Helmet + Colored Visor
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.72, 0);
+  const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.4), mats.armorMat);
+  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.42), mats.darkMat);
+  brim.position.set(0, 0.12, -0.02);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.06), mats.accentMat);
+  visor.position.set(0, 0.02, -0.2);
+  headPivot.add(helmet, brim, visor);
+  upperBodyPivot.add(headPivot);
+
+  // Articulated Weapon Arms + Multi-part Carbine
+  const weaponPivot = new THREE.Group();
+  weaponPivot.position.set(0.36, 1.36, -0.05);
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.48), mats.armorMat);
+  armR.position.set(0, -0.04, -0.18);
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.46), mats.armorMat);
+  armL.position.set(-0.46, -0.05, -0.24);
+  armL.rotation.y = -0.58;
+
+  const carbine = buildTacticalCarbine(
+    mats.rifleBodyMat,
+    mats.darkMat,
+    mats.rifleAccentMat,
+    mats.accentMat,
+    mats.reticleMat
+  );
+  carbine.group.position.set(-0.1, 0.02, -0.44);
+  carbine.group.scale.setScalar(1.25);
+
+  weaponPivot.add(armR, armL, carbine.group);
+  upperBodyPivot.add(weaponPivot);
+  bodyPivot.add(upperBodyPivot);
+
+  return {
+    mats,
+    bodyPivot,
+    upperBodyPivot,
+    leftLegPivot,
+    rightLegPivot,
+    headPivot,
+    weaponPivot,
+  };
+}
+
+function applySkinToOperatorMats(mats, skinId) {
+  const skin = getOperatorSkin(skinId);
+  mats.armorMat.color.setHex(skin.armor);
+  mats.darkMat.color.setHex(skin.trim);
+  mats.steelMat.color.setHex(skin.rig);
+  mats.accentMat.color.setHex(skin.visor);
+  mats.rifleBodyMat.color.setHex(skin.rifleBody);
+  mats.rifleAccentMat.color.setHex(skin.rifleAccent);
+}
+
+export class LobbyOperatorShowcase {
+  constructor(scene, skinId = 'STANDARD_ISSUE') {
+    this.root = new THREE.Group();
+    this.root.position.set(0, ARENA.PLATFORM_HEIGHT, 0);
+    scene.add(this.root);
+
+    this.turntable = new THREE.Group();
+    this.root.add(this.turntable);
+
+    // Lightweight Industrial Showcase Pedestal (pure MeshLambertMaterial & MeshBasicMaterial)
+    const baseMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const deckMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const steelMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+    this.trimMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const basePedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.54, 0.18, 8), baseMat);
+    basePedestal.position.y = 0.09;
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.24, 0.1, 16), deckMat);
+    deck.position.y = 0.23;
+    const trimRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.025, 4, 24), this.trimMat);
+    trimRing.rotation.x = Math.PI / 2;
+    trimRing.position.y = 0.28;
+    this.turntable.add(basePedestal, deck, trimRing);
+
+    const boltGeo = new THREE.BoxGeometry(0.14, 0.06, 0.14);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + Math.PI / 4;
+      const bolt = new THREE.Mesh(boltGeo, steelMat);
+      bolt.position.set(Math.cos(ang) * 1.28, 0.2, Math.sin(ang) * 1.28);
+      bolt.rotation.y = ang;
+      this.turntable.add(bolt);
+    }
+
+    // Articulated 3D Operator standing on pedestal facing +Z (buildArticulatedOperatorMesh faces -Z, so rotate Y by PI)
+    const skin = getOperatorSkin(skinId);
+    this.rig = buildArticulatedOperatorMesh(skin);
+    this.trimMat.color.setHex(skin.visor);
+
+    this.operatorWrap = new THREE.Group();
+    this.operatorWrap.position.y = 0.28;
+    this.operatorWrap.rotation.y = Math.PI;
+    this.operatorWrap.add(this.rig.bodyPivot);
+
+    // Confident showcase stance
+    this.rig.leftLegPivot.position.x = -0.21;
+    this.rig.rightLegPivot.position.x = 0.21;
+    this.rig.leftLegPivot.rotation.z = 0.05;
+    this.rig.rightLegPivot.rotation.z = -0.05;
+    this.rig.weaponPivot.position.set(0.32, 1.33, -0.04);
+    this.rig.weaponPivot.rotation.set(0.14, 0.36, -0.06);
+
+    this.turntable.add(this.operatorWrap);
+    this.yaw = 0.18;
+    this.targetYaw = 0.18;
+  }
+
+  setVisible(visible) {
+    this.root.visible = !!visible;
+  }
+
+  setSkin(skinId) {
+    const skin = getOperatorSkin(skinId);
+    applySkinToOperatorMats(this.rig.mats, skinId);
+    this.trimMat.color.setHex(skin.visor);
+  }
+
+  rotateBy(deltaYaw) {
+    this.targetYaw += deltaYaw;
+  }
+
+  resetRotation() {
+    this.targetYaw = 0.18;
+  }
+
+  update(dt, timeSec) {
+    if (!this.root.visible) return;
+    this.yaw += (this.targetYaw - this.yaw) * Math.min(1, dt * 12);
+    this.turntable.rotation.y = this.yaw;
+
+    // Subtle idle breathing & ready micro-motion
+    const breath = Math.sin(timeSec * 2.1);
+    this.rig.upperBodyPivot.position.y = breath * 0.016;
+    this.rig.weaponPivot.position.y = 1.33 + Math.sin(timeSec * 2.1 - 0.5) * 0.014;
+    this.rig.weaponPivot.rotation.x = 0.14 + breath * 0.02;
+    this.rig.headPivot.rotation.y = Math.sin(timeSec * 0.85) * 0.11;
+    this.rig.headPivot.rotation.x = Math.sin(timeSec * 1.4) * 0.025;
+  }
+}
+
 export class TeammateAvatar {
-  constructor(scene, isHostTeammate) {
+  constructor(scene, isHostTeammate, skinId = 'STANDARD_ISSUE') {
     this.root = new THREE.Group();
     scene.add(this.root);
 
-    const accentHex = isHostTeammate ? 0x2563eb : 0xea580c;
     const accentCss = isHostTeammate ? '#2563eb' : '#ea580c';
+    const skin = getOperatorSkin(skinId);
+    const built = buildArticulatedOperatorMesh(skin);
 
-    const armorMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-    const steelMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
-    const accentMat = new THREE.MeshBasicMaterial({ color: accentHex });
-    const reticleMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-
-    this.bodyPivot = new THREE.Group();
+    this.mats = built.mats;
+    this.bodyPivot = built.bodyPivot;
+    this.leftLegPivot = built.leftLegPivot;
+    this.rightLegPivot = built.rightLegPivot;
+    this.headPivot = built.headPivot;
+    this.weaponPivot = built.weaponPivot;
     this.root.add(this.bodyPivot);
-
-    // Articulated Legs with Knee Guards & Boots
-    const thighGeo = new THREE.BoxGeometry(0.22, 0.42, 0.24);
-    const shinGeo = new THREE.BoxGeometry(0.2, 0.4, 0.22);
-    const bootGeo = new THREE.BoxGeometry(0.23, 0.12, 0.3);
-
-    const buildLeg = (xOff) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(xOff, 0.84, 0);
-      const thigh = new THREE.Mesh(thighGeo, armorMat);
-      thigh.position.y = -0.21;
-      const shin = new THREE.Mesh(shinGeo, darkMat);
-      shin.position.y = -0.58;
-      const boot = new THREE.Mesh(bootGeo, steelMat);
-      boot.position.set(0, -0.78, -0.03);
-      pivot.add(thigh, shin, boot);
-      return pivot;
-    };
-
-    this.leftLegPivot = buildLeg(-0.17);
-    this.rightLegPivot = buildLeg(0.17);
-    this.bodyPivot.add(this.leftLegPivot, this.rightLegPivot);
-
-    // Chest Rig, Pouches, Shoulder Pads & Backpack
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.36), armorMat);
-    torso.position.y = 1.2;
-    const chestRig = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.38, 0.4), darkMat);
-    chestRig.position.y = 1.24;
-    const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.42), accentMat);
-    chestStripe.position.y = 1.32;
-    const pouchL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.1), steelMat);
-    pouchL.position.set(-0.16, 1.06, -0.21);
-    const pouchR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.1), steelMat);
-    pouchR.position.set(0.16, 1.06, -0.21);
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.2), darkMat);
-    pack.position.set(0, 1.22, 0.26);
-    const padGeo = new THREE.BoxGeometry(0.22, 0.22, 0.28);
-    const padL = new THREE.Mesh(padGeo, accentMat);
-    padL.position.set(-0.4, 1.46, 0);
-    const padR = new THREE.Mesh(padGeo, accentMat);
-    padR.position.set(0.4, 1.46, 0);
-    this.bodyPivot.add(torso, chestRig, chestStripe, pouchL, pouchR, pack, padL, padR);
-
-    // Tactical Helmet + Colored Visor
-    this.headPivot = new THREE.Group();
-    this.headPivot.position.set(0, 1.72, 0);
-    const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.4), armorMat);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.42), darkMat);
-    brim.position.set(0, 0.12, -0.02);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.06), accentMat);
-    visor.position.set(0, 0.02, -0.2);
-    this.headPivot.add(helmet, brim, visor);
-    this.bodyPivot.add(this.headPivot);
-
-    // Articulated Weapon Arms + Multi-part Carbine
-    this.weaponPivot = new THREE.Group();
-    this.weaponPivot.position.set(0.36, 1.36, -0.05);
-    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.48), armorMat);
-    armR.position.set(0, -0.04, -0.18);
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.46), armorMat);
-    armL.position.set(-0.46, -0.05, -0.24);
-    armL.rotation.y = -0.58;
-
-    const carbine = buildTacticalCarbine(armorMat, darkMat, steelMat, accentMat, reticleMat);
-    carbine.group.position.set(-0.1, 0.02, -0.44);
-    carbine.group.scale.setScalar(1.25);
-
-    this.weaponPivot.add(armR, armL, carbine.group);
-    this.bodyPivot.add(this.weaponPivot);
 
     // Floating Name Tag
     this.accentCss = accentCss;
@@ -408,6 +557,10 @@ export class TeammateAvatar {
     this.targetPitch = 0;
     this.walkCycle = 0;
     this.prevPos = new THREE.Vector3();
+  }
+
+  setSkin(skinId) {
+    applySkinToOperatorMats(this.mats, skinId);
   }
 
   setName(name) {

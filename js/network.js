@@ -17,17 +17,21 @@ export class NetworkManager {
     this.isHost = false;
     this.roomCode = '';
     this.hostDifficulty = 'VETERAN';
+    this.localSkinId = 'STANDARD_ISSUE';
+    this.localBoosters = null;
     this.connected = false;
     this._hostRetries = 0;
     this._destroyed = false;
     this._connectTimer = null;
   }
 
-  hostGame(playerName, difficulty = 'VETERAN') {
+  hostGame(playerName, difficulty = 'VETERAN', skinId = 'STANDARD_ISSUE', boosters = null) {
     this.destroy();
     this._destroyed = false;
     this.isHost = true;
     this.hostDifficulty = difficulty;
+    this.localSkinId = skinId;
+    this.localBoosters = boosters;
     this._hostRetries = 0;
     this._tryCreateHostPeer(playerName);
   }
@@ -81,10 +85,12 @@ export class NetworkManager {
     });
   }
 
-  joinGame(rawCode, playerName) {
+  joinGame(rawCode, playerName, skinId = 'STANDARD_ISSUE', boosters = null) {
     this.destroy();
     this._destroyed = false;
     this.isHost = false;
+    this.localSkinId = skinId;
+    this.localBoosters = boosters;
 
     const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== NETWORK.CODE_LENGTH) {
@@ -128,7 +134,12 @@ export class NetworkManager {
       if (this._destroyed) return;
       clearTimeout(this._connectTimer);
       this.connected = true;
-      const hello = { type: 'hello', name: localName };
+      const hello = {
+        type: 'hello',
+        name: localName,
+        skin: this.localSkinId,
+        boosters: this.localBoosters,
+      };
       if (this.isHost) hello.difficulty = this.hostDifficulty;
       conn.send(hello);
       this.callbacks.onConnected?.(this.isHost);

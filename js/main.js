@@ -6,9 +6,12 @@ import {
   CRATE_PICKUP_RADIUS,
   CRATE_WEAPON_IDS,
   DIFFICULTY_SETTINGS,
+  ECONOMY,
   ENEMY_TYPES,
   NETWORK,
+  OPERATOR_SKINS,
   PLAYER,
+  SHOP_BOOSTERS,
   STORY_CHAPTERS,
   TERMINAL_MAX_HP,
   WEAPONS,
@@ -18,6 +21,7 @@ import { NetworkManager } from './network.js';
 import { Arena, STORY_BARREL_SPOTS, STORY_TERMINAL_SPOTS } from './arena.js';
 import {
   EffectsPool,
+  LobbyOperatorShowcase,
   ReviveBeacon,
   TeammateAvatar,
   WeaponCrate,
@@ -32,23 +36,45 @@ import {
 const el = {
   canvasContainer: document.getElementById('canvas-container'),
   lobbyOverlay: document.getElementById('lobby-overlay'),
+  lobbyTurntableZone: document.getElementById('lobby-turntable-zone'),
   playerName: document.getElementById('player-name'),
+  lobbyCrBalance: document.getElementById('lobby-cr-balance'),
+  lobbyActiveBoosters: document.getElementById('lobby-active-boosters'),
   btnDiffRecruit: document.getElementById('btn-diff-recruit'),
   btnDiffVeteran: document.getElementById('btn-diff-veteran'),
   btnDiffNightmare: document.getElementById('btn-diff-nightmare'),
   diffSummary: document.getElementById('diff-summary'),
   btnMusicLobby: document.getElementById('btn-music-lobby'),
   btnMusicHud: document.getElementById('btn-music-hud'),
-  btnStory: document.getElementById('btn-story'),
-  btnHost: document.getElementById('btn-host'),
+  btnOpenSkins: document.getElementById('btn-open-skins'),
+  btnOpenShop: document.getElementById('btn-open-shop'),
+  lobbyEquippedSkinName: document.getElementById('lobby-equipped-skin-name'),
+  tabModeStory: document.getElementById('tab-mode-story'),
+  tabModeHost: document.getElementById('tab-mode-host'),
+  tabModeJoin: document.getElementById('tab-mode-join'),
+  modeInfoStory: document.getElementById('mode-info-story'),
+  modeInfoHost: document.getElementById('mode-info-host'),
+  modeInfoJoin: document.getElementById('mode-info-join'),
+  btnLobbyPlay: document.getElementById('btn-lobby-play'),
+  lobbyPlaySub: document.getElementById('lobby-play-sub'),
   hostRoomBox: document.getElementById('host-room-box'),
   roomCodeDisplay: document.getElementById('room-code-display'),
   btnCopyCode: document.getElementById('btn-copy-code'),
+  btnCancelHost: document.getElementById('btn-cancel-host'),
   hostStatus: document.getElementById('host-status'),
   joinCodeInput: document.getElementById('join-code-input'),
-  btnJoin: document.getElementById('btn-join'),
   joinStatus: document.getElementById('join-status'),
   lobbyError: document.getElementById('lobby-error'),
+  drawerBackdrop: document.getElementById('drawer-backdrop'),
+  skinsDrawer: document.getElementById('skins-drawer'),
+  btnCloseSkins: document.getElementById('btn-close-skins'),
+  skinsList: document.getElementById('skins-list'),
+  shopDrawer: document.getElementById('shop-drawer'),
+  shopCrBalance: document.getElementById('shop-cr-balance'),
+  btnCloseShop: document.getElementById('btn-close-shop'),
+  shopFeedback: document.getElementById('shop-feedback'),
+  shopSkinsGrid: document.getElementById('shop-skins-grid'),
+  shopBoostersGrid: document.getElementById('shop-boosters-grid'),
 
   pointerOverlay: document.getElementById('pointer-overlay'),
   roleBadge: document.getElementById('role-badge'),
@@ -155,8 +181,85 @@ const reviveBeacon = new ReviveBeacon(scene);
 const weaponCrate = new WeaponCrate(scene);
 const sharedAssets = getSharedAssets();
 
-let viewmodel = new WeaponViewmodel(camera, 0x2563eb);
+// ---------- Persistent Operator Profile, Credits & Skins ----------
+let profile = {
+  name: 'VANGUARD',
+  credits: ECONOMY.STARTING_CR,
+  unlockedSkins: ['STANDARD_ISSUE'],
+  equippedSkin: 'STANDARD_ISSUE',
+  boosters: { RAILGUN_DROP: false, HEAVY_ARMOR: false, RAPID_DROP: false },
+};
+
+function loadProfile() {
+  try {
+    const raw = localStorage.getItem(ECONOMY.STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return;
+    if (typeof parsed.name === 'string' && parsed.name.trim()) {
+      profile.name = parsed.name.trim().toUpperCase().slice(0, 14);
+    }
+    if (Number.isFinite(parsed.credits) && parsed.credits >= 0) {
+      profile.credits = Math.floor(parsed.credits);
+    }
+    const unlocked = new Set(['STANDARD_ISSUE']);
+    if (Array.isArray(parsed.unlockedSkins)) {
+      for (const s of parsed.unlockedSkins) {
+        if (OPERATOR_SKINS[s]) unlocked.add(s);
+      }
+    }
+    profile.unlockedSkins = Array.from(unlocked);
+    if (parsed.equippedSkin && unlocked.has(parsed.equippedSkin)) {
+      profile.equippedSkin = parsed.equippedSkin;
+    }
+    if (parsed.boosters && typeof parsed.boosters === 'object') {
+      for (const key of Object.keys(SHOP_BOOSTERS)) {
+        profile.boosters[key] = !!parsed.boosters[key];
+      }
+    }
+  } catch {}
+}
+
+function saveProfile() {
+  try {
+    localStorage.setItem(ECONOMY.STORAGE_KEY, JSON.stringify(profile));
+  } catch {}
+  syncProfileUI();
+}
+
+function syncProfileUI() {
+  if (el.lobbyCrBalance) el.lobbyCrBalance.textContent = `${profile.credits}`;
+  if (el.shopCrBalance) el.shopCrBalance.textContent = `${profile.credits}`;
+  const skin = OPERATOR_SKINS[profile.equippedSkin] || OPERATOR_SKINS.STANDARD_ISSUE;
+  if (el.lobbyEquippedSkinName) {
+    el.lobbyEquippedSkinName.textContent = skin.name;
+    el.lobbyEquippedSkinName.style.borderColor = skin.visorCss;
+  }
+  if (el.lobbyActiveBoosters) {
+    const armed = [];
+    if (profile.boosters.HEAVY_ARMOR) armed.push('+25 ARMOR');
+    if (profile.boosters.RAILGUN_DROP) armed.push('RAILGUN DROP');
+    if (profile.boosters.RAPID_DROP) armed.push('RAPID DROP');
+    if (armed.length > 0) {
+      el.lobbyActiveBoosters.innerHTML = armed.map((t) => `<span class="booster-chip">${t}</span>`).join('');
+      el.lobbyActiveBoosters.classList.remove('hidden');
+    } else {
+      el.lobbyActiveBoosters.innerHTML = '';
+      el.lobbyActiveBoosters.classList.add('hidden');
+    }
+  }
+}
+
+loadProfile();
+if (el.playerName) el.playerName.value = profile.name;
+
+const lobbyShowcase = new LobbyOperatorShowcase(scene, profile.equippedSkin);
+let viewmodel = new WeaponViewmodel(camera, 0x2563eb, profile.equippedSkin);
+viewmodel.root.visible = false;
 let teammateAvatar = null;
+camera.position.set(0, ARENA.PLATFORM_HEIGHT + 1.54, window.innerWidth < 680 ? 4.85 : 3.95);
+camera.lookAt(0, ARENA.PLATFORM_HEIGHT + 1.18, 0);
+syncProfileUI();
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -222,10 +325,17 @@ function setTouchOverlayVisible(visible) {
 
 // ---------- Match & Network State ----------
 let gameMode = 'coop'; // 'coop' | 'story'
+let lobbyMode = 'story'; // 'story' | 'host' | 'join'
 let role = 'host'; // 'host' | 'client'
 let localName = 'VANGUARD';
 let remoteName = 'ALLY';
+let remoteSkinId = 'STANDARD_ISSUE';
+let localMatchBoosters = null;
+let remoteMatchBoosters = null;
 let matchPhase = 'lobby'; // 'lobby' | 'playing' | 'gameover'
+let lobbyParallaxX = 0;
+let lobbyParallaxY = 0;
+let shopFeedbackTimer = null;
 let selectedDifficulty = 'VETERAN';
 let activeDifficulty = 'VETERAN';
 
@@ -308,6 +418,275 @@ function syncMusicState(localP = null) {
     sim.enemies.has(story.bossId)
   );
   audio.setMusicContext('combat', lowHp || bossActive);
+}
+
+function applyPlayerBoosters(p, boosters) {
+  if (!p || !boosters) return;
+  if (boosters.heavyArmor) {
+    p.maxHp += 25;
+    p.hp += 25;
+  }
+  if (boosters.starterWeapon && WEAPONS[boosters.starterWeapon]) {
+    const sw = WEAPONS[boosters.starterWeapon];
+    p.weaponId = sw.id;
+    p.tempWeaponTimer = Math.max(sw.tempDuration, 25.0);
+    p.ammo = sw.magSize;
+    p.reloading = false;
+    p.reloadTimer = 0;
+  }
+}
+
+function getPendingBoostersSnapshot() {
+  return {
+    heavyArmor: !!profile.boosters.HEAVY_ARMOR,
+    starterWeapon: profile.boosters.RAILGUN_DROP
+      ? 'PIERCING_RAILGUN'
+      : profile.boosters.RAPID_DROP
+        ? 'RAPID_RIFLE'
+        : null,
+  };
+}
+
+function consumeArmedBoosters() {
+  const snap = getPendingBoostersSnapshot();
+  profile.boosters.HEAVY_ARMOR = false;
+  profile.boosters.RAILGUN_DROP = false;
+  profile.boosters.RAPID_DROP = false;
+  saveProfile();
+  return snap;
+}
+
+function awardCredits(amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  profile.credits += Math.floor(amount);
+  saveProfile();
+}
+
+function setShopFeedback(msg, isError = false) {
+  if (!el.shopFeedback) return;
+  if (shopFeedbackTimer) clearTimeout(shopFeedbackTimer);
+  el.shopFeedback.textContent = msg;
+  el.shopFeedback.classList.toggle('err', isError);
+  el.shopFeedback.classList.remove('hidden');
+  shopFeedbackTimer = setTimeout(() => {
+    el.shopFeedback?.classList.add('hidden');
+  }, 2400);
+}
+
+function equipSkin(skinId) {
+  if (!OPERATOR_SKINS[skinId] || !profile.unlockedSkins.includes(skinId)) return false;
+  profile.equippedSkin = skinId;
+  lobbyShowcase.setSkin(skinId);
+  viewmodel.setSkin(skinId);
+  saveProfile();
+  renderSkinsDrawer();
+  renderShopDrawer();
+  audio.playPickup();
+  return true;
+}
+
+function renderSkinsDrawer() {
+  if (!el.skinsList) return;
+  el.skinsList.innerHTML = '';
+  for (const skin of Object.values(OPERATOR_SKINS)) {
+    const owned = profile.unlockedSkins.includes(skin.id);
+    const equipped = profile.equippedSkin === skin.id;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `skin-item${equipped ? ' equipped' : ''}${!owned ? ' locked' : ''}`;
+
+    const hexArmor = `#${skin.armor.toString(16).padStart(6, '0')}`;
+    const hexTrim = `#${skin.trim.toString(16).padStart(6, '0')}`;
+    const hexRifle = `#${skin.rifleAccent.toString(16).padStart(6, '0')}`;
+    const statusText = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `LOCKED · ${skin.cost} CR`;
+    const statusCls = equipped ? 'status-equipped' : owned ? 'status-owned' : 'status-locked';
+
+    btn.innerHTML = `
+      <div class="skin-item-top">
+        <span class="skin-name">${skin.name}</span>
+        <span class="skin-status ${statusCls}">${statusText}</span>
+      </div>
+      <div class="swatch-row">
+        <span class="swatch-box" style="background:${hexArmor}"></span>
+        <span class="swatch-box" style="background:${hexTrim}"></span>
+        <span class="swatch-box" style="background:${skin.visorCss}"></span>
+        <span class="swatch-box" style="background:${hexRifle}"></span>
+      </div>
+      <div class="skin-desc">${skin.desc}</div>
+    `;
+
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      if (owned) {
+        equipSkin(skin.id);
+      } else {
+        openDrawer('shop');
+        setShopFeedback(`Unlock ${skin.name} in the Armory Shop for ${skin.cost} CR.`, false);
+      }
+    });
+    el.skinsList.appendChild(btn);
+  }
+}
+
+function renderShopDrawer() {
+  if (!el.shopSkinsGrid || !el.shopBoostersGrid) return;
+
+  el.shopSkinsGrid.innerHTML = '';
+  for (const skin of Object.values(OPERATOR_SKINS)) {
+    if (skin.unlockedByDefault) continue;
+    const owned = profile.unlockedSkins.includes(skin.id);
+    const equipped = profile.equippedSkin === skin.id;
+    const canAfford = profile.credits >= skin.cost;
+
+    const card = document.createElement('div');
+    card.className = 'shop-card';
+    const hexArmor = `#${skin.armor.toString(16).padStart(6, '0')}`;
+
+    card.innerHTML = `
+      <div class="shop-card-head">
+        <span class="shop-card-tag">OPERATOR + RIFLE SKIN</span>
+        <span class="shop-card-name">${skin.name}</span>
+        <div class="swatch-row">
+          <span class="swatch-box" style="background:${hexArmor}"></span>
+          <span class="swatch-box" style="background:${skin.visorCss}"></span>
+        </div>
+        <span class="shop-card-desc">${skin.desc}</span>
+      </div>
+    `;
+
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = `btn-shop-buy${equipped ? ' equipped' : owned ? ' owned' : ''}`;
+    if (equipped) {
+      actionBtn.textContent = 'EQUIPPED';
+    } else if (owned) {
+      actionBtn.textContent = 'EQUIP';
+    } else {
+      actionBtn.textContent = `BUY · ${skin.cost} CR`;
+      if (!canAfford) actionBtn.disabled = true;
+    }
+
+    actionBtn.addEventListener('click', () => {
+      audio.unlock();
+      if (owned) {
+        equipSkin(skin.id);
+        setShopFeedback(`Equipped ${skin.name}.`);
+        return;
+      }
+      if (profile.credits < skin.cost) {
+        audio.playDowned();
+        setShopFeedback(`Not enough CR for ${skin.name}!`, true);
+        return;
+      }
+      profile.credits -= skin.cost;
+      profile.unlockedSkins.push(skin.id);
+      profile.equippedSkin = skin.id;
+      lobbyShowcase.setSkin(skin.id);
+      viewmodel.setSkin(skin.id);
+      saveProfile();
+      renderSkinsDrawer();
+      renderShopDrawer();
+      audio.playRevive();
+      setShopFeedback(`Unlocked & Equipped ${skin.name}!`);
+    });
+
+    card.appendChild(actionBtn);
+    el.shopSkinsGrid.appendChild(card);
+  }
+
+  el.shopBoostersGrid.innerHTML = '';
+  for (const booster of Object.values(SHOP_BOOSTERS)) {
+    const armed = !!profile.boosters[booster.id];
+    const canAfford = profile.credits >= booster.cost;
+
+    const card = document.createElement('div');
+    card.className = 'shop-card';
+    card.innerHTML = `
+      <div class="shop-card-head">
+        <span class="shop-card-tag">${booster.tag}</span>
+        <span class="shop-card-name">${booster.name}</span>
+        <span class="shop-card-desc">${booster.desc}</span>
+      </div>
+    `;
+
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = `btn-shop-buy${armed ? ' owned' : ''}`;
+    if (armed) {
+      actionBtn.textContent = 'ARMED FOR NEXT MATCH';
+      actionBtn.disabled = true;
+    } else {
+      actionBtn.textContent = `BUY · ${booster.cost} CR`;
+      if (!canAfford) actionBtn.disabled = true;
+    }
+
+    actionBtn.addEventListener('click', () => {
+      audio.unlock();
+      if (armed) return;
+      if (profile.credits < booster.cost) {
+        audio.playDowned();
+        setShopFeedback(`Need ${booster.cost} CR for ${booster.name}.`, true);
+        return;
+      }
+      profile.credits -= booster.cost;
+      if (booster.weaponId) {
+        profile.boosters.RAILGUN_DROP = booster.id === 'RAILGUN_DROP';
+        profile.boosters.RAPID_DROP = booster.id === 'RAPID_DROP';
+      } else {
+        profile.boosters[booster.id] = true;
+      }
+      saveProfile();
+      renderShopDrawer();
+      audio.playPickup();
+      setShopFeedback(`${booster.name} armed for next match!`);
+    });
+
+    card.appendChild(actionBtn);
+    el.shopBoostersGrid.appendChild(card);
+  }
+}
+
+function openDrawer(which) {
+  closeDrawers();
+  if (which === 'skins') {
+    renderSkinsDrawer();
+    el.skinsDrawer?.classList.remove('hidden');
+  } else if (which === 'shop') {
+    renderShopDrawer();
+    el.shopDrawer?.classList.remove('hidden');
+  }
+  el.drawerBackdrop?.classList.remove('hidden');
+}
+
+function closeDrawers() {
+  el.skinsDrawer?.classList.add('hidden');
+  el.shopDrawer?.classList.add('hidden');
+  el.drawerBackdrop?.classList.add('hidden');
+}
+
+function setLobbyMode(mode) {
+  if (!['story', 'host', 'join'].includes(mode)) return;
+  lobbyMode = mode;
+  for (const [m, tab] of [
+    ['story', el.tabModeStory],
+    ['host', el.tabModeHost],
+    ['join', el.tabModeJoin],
+  ]) {
+    tab?.classList.toggle('active', m === mode);
+  }
+  el.modeInfoStory?.classList.toggle('hidden', mode !== 'story');
+  el.modeInfoHost?.classList.toggle('hidden', mode !== 'host');
+  el.modeInfoJoin?.classList.toggle('hidden', mode !== 'join');
+  if (el.lobbyPlaySub) {
+    el.lobbyPlaySub.textContent =
+      mode === 'story'
+        ? 'SINGLE PLAYER: STORY MODE'
+        : mode === 'host'
+          ? 'CREATE 2-PLAYER ROOM'
+          : 'CONNECT TO ROOM CODE';
+  }
+  setLobbyError('');
 }
 
 const hostRaycaster = new THREE.Raycaster();
@@ -586,6 +965,10 @@ function resetMatchState() {
 
   sim.players.host = createPlayerState('host', hName, -5, 19);
   sim.players.client = createPlayerState('client', cName, 5, 19);
+  if (role === 'host') {
+    applyPlayerBoosters(sim.players.host, localMatchBoosters);
+    applyPlayerBoosters(sim.players.client, remoteMatchBoosters);
+  }
   sim.clientInput = {
     mask: 0,
     ax: 0,
@@ -609,7 +992,7 @@ function resetMatchState() {
   inputSeq.jump = 0;
   inputSeq.dash = 0;
   inputSeq.reload = 0;
-  prevLocalHp = getDiff().playerMaxHp;
+  prevLocalHp = (role === 'host' ? sim.players.host.maxHp : clientState.players.client.maxHp) || getDiff().playerMaxHp;
   updateDifficultyBadges(activeDifficulty);
   audio.resetMusicSequence();
   syncMusicState();
@@ -641,8 +1024,7 @@ const net = new NetworkManager({
     el.roomCodeDisplay.textContent = code;
     el.hostRoomBox.classList.remove('hidden');
     el.hostStatus.textContent = 'Waiting for teammate...';
-    el.btnHost.disabled = false;
-    el.btnJoin.disabled = false;
+    if (el.btnLobbyPlay) el.btnLobbyPlay.disabled = false;
     setLobbyError('');
   },
 
@@ -653,14 +1035,19 @@ const net = new NetworkManager({
       activeDifficulty = selectedDifficulty;
     }
     localName = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
+    profile.name = localName;
+    localMatchBoosters = consumeArmedBoosters();
+    remoteMatchBoosters = null;
+    remoteSkinId = 'STANDARD_ISSUE';
 
-    // Build viewmodel & teammate avatar with proper role colors
+    // Build viewmodel & teammate avatar with equipped skins
     camera.remove(viewmodel.root);
-    viewmodel = new WeaponViewmodel(camera, role === 'host' ? 0x2563eb : 0xea580c);
+    viewmodel = new WeaponViewmodel(camera, role === 'host' ? 0x2563eb : 0xea580c, profile.equippedSkin);
 
     if (teammateAvatar) scene.remove(teammateAvatar.root);
-    teammateAvatar = new TeammateAvatar(scene, role === 'client'); // If I'm client, teammate is Host (cobalt blue)
+    teammateAvatar = new TeammateAvatar(scene, role === 'client', remoteSkinId);
 
+    closeDrawers();
     el.lobbyOverlay.classList.add('hidden');
     el.teammatePanel.classList.remove('hidden');
     el.storyObjectiveBar.classList.add('hidden');
@@ -688,9 +1075,17 @@ const net = new NetworkManager({
   onMessage(msg) {
     if (msg.type === 'hello') {
       remoteName = (msg.name || 'ALLY').trim().toUpperCase().slice(0, 14) || 'ALLY';
+      if (msg.skin && OPERATOR_SKINS[msg.skin]) {
+        remoteSkinId = msg.skin;
+        teammateAvatar?.setSkin(remoteSkinId);
+      }
       if (role === 'host') {
         sim.players.client.name = remoteName;
         sim.players.host.name = localName;
+        if (msg.boosters && typeof msg.boosters === 'object') {
+          remoteMatchBoosters = msg.boosters;
+          applyPlayerBoosters(sim.players.client, remoteMatchBoosters);
+        }
       } else {
         if (msg.difficulty && DIFFICULTY_SETTINGS[msg.difficulty]) {
           activeDifficulty = msg.difficulty;
@@ -701,6 +1096,11 @@ const net = new NetworkManager({
           clientState.players.client.hp = maxHp;
           prevLocalHp = maxHp;
           updateDifficultyBadges(activeDifficulty);
+        }
+        if (localMatchBoosters?.heavyArmor) {
+          clientState.players.client.maxHp += 25;
+          clientState.players.client.hp += 25;
+          prevLocalHp = clientState.players.client.hp;
         }
         clientState.players.host.name = remoteName;
         clientState.players.client.name = localName;
@@ -748,8 +1148,7 @@ const net = new NetworkManager({
 
   onError(msg) {
     setLobbyError(msg);
-    el.btnHost.disabled = false;
-    el.btnJoin.disabled = false;
+    if (el.btnLobbyPlay) el.btnLobbyPlay.disabled = false;
     el.joinStatus.textContent = '';
   },
 });
@@ -764,6 +1163,58 @@ window.addEventListener(
   { once: true }
 );
 
+// 360° Showcase Character Turntable Drag + Subtle Parallax
+let dragPointerId = null;
+let dragLastX = 0;
+
+el.lobbyTurntableZone?.addEventListener('pointerdown', (e) => {
+  if (matchPhase !== 'lobby') return;
+  audio.unlock();
+  dragPointerId = e.pointerId;
+  dragLastX = e.clientX;
+  el.lobbyTurntableZone.setPointerCapture?.(e.pointerId);
+});
+
+el.lobbyTurntableZone?.addEventListener('pointermove', (e) => {
+  if (matchPhase !== 'lobby') return;
+  if (e.pointerType === 'mouse' && dragPointerId === null) {
+    lobbyParallaxX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+    lobbyParallaxY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+  }
+  if (dragPointerId !== e.pointerId) return;
+  const dx = e.clientX - dragLastX;
+  dragLastX = e.clientX;
+  lobbyShowcase.rotateBy(dx * 0.012);
+});
+
+const stopShowcaseDrag = (e) => {
+  if (dragPointerId === e.pointerId) {
+    dragPointerId = null;
+  }
+};
+el.lobbyTurntableZone?.addEventListener('pointerup', stopShowcaseDrag);
+el.lobbyTurntableZone?.addEventListener('pointercancel', stopShowcaseDrag);
+
+el.playerName?.addEventListener('change', () => {
+  profile.name = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
+  el.playerName.value = profile.name;
+  saveProfile();
+});
+
+el.btnOpenSkins?.addEventListener('click', () => {
+  audio.unlock();
+  openDrawer('skins');
+});
+
+el.btnOpenShop?.addEventListener('click', () => {
+  audio.unlock();
+  openDrawer('shop');
+});
+
+el.btnCloseSkins?.addEventListener('click', closeDrawers);
+el.btnCloseShop?.addEventListener('click', closeDrawers);
+el.drawerBackdrop?.addEventListener('click', closeDrawers);
+
 el.btnMusicLobby?.addEventListener('click', handleMusicToggle);
 el.btnMusicHud?.addEventListener('click', handleMusicToggle);
 
@@ -773,26 +1224,45 @@ for (const btn of [el.btnDiffRecruit, el.btnDiffVeteran, el.btnDiffNightmare]) {
   });
 }
 
-el.btnStory.addEventListener('click', () => {
+for (const tab of [el.tabModeStory, el.tabModeHost, el.tabModeJoin]) {
+  tab?.addEventListener('click', () => {
+    setLobbyMode(tab.dataset.mode);
+  });
+}
+
+el.btnLobbyPlay?.addEventListener('click', () => {
   audio.unlock();
   setLobbyError('');
-  net.destroy();
-  activeDifficulty = selectedDifficulty;
+  closeDrawers();
   localName = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
-  startStoryCampaign();
-  if (!isTouchDevice) {
-    renderer.domElement.requestPointerLock?.();
+  profile.name = localName;
+  saveProfile();
+
+  if (lobbyMode === 'story') {
+    net.destroy();
+    activeDifficulty = selectedDifficulty;
+    localMatchBoosters = consumeArmedBoosters();
+    startStoryCampaign();
+    if (!isTouchDevice) {
+      renderer.domElement.requestPointerLock?.();
+    }
+  } else if (lobbyMode === 'host') {
+    activeDifficulty = selectedDifficulty;
+    if (el.btnLobbyPlay) el.btnLobbyPlay.disabled = true;
+    net.hostGame(localName, selectedDifficulty, profile.equippedSkin, getPendingBoostersSnapshot());
+  } else if (lobbyMode === 'join') {
+    const code = el.joinCodeInput.value.trim().toUpperCase();
+    el.joinStatus.textContent = `Connecting to ${code || 'room'}...`;
+    if (el.btnLobbyPlay) el.btnLobbyPlay.disabled = true;
+    net.joinGame(code, localName, profile.equippedSkin, getPendingBoostersSnapshot());
   }
 });
 
-el.btnHost.addEventListener('click', () => {
-  audio.unlock();
+el.btnCancelHost?.addEventListener('click', () => {
+  net.destroy();
+  el.hostRoomBox?.classList.add('hidden');
+  if (el.btnLobbyPlay) el.btnLobbyPlay.disabled = false;
   setLobbyError('');
-  activeDifficulty = selectedDifficulty;
-  localName = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
-  el.btnHost.disabled = true;
-  el.btnJoin.disabled = true;
-  net.hostGame(localName, selectedDifficulty);
 });
 
 el.btnCopyCode.addEventListener('click', () => {
@@ -805,19 +1275,8 @@ el.btnCopyCode.addEventListener('click', () => {
   }, 1400);
 });
 
-el.btnJoin.addEventListener('click', () => {
-  audio.unlock();
-  setLobbyError('');
-  localName = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
-  const code = el.joinCodeInput.value.trim().toUpperCase();
-  el.joinStatus.textContent = `Connecting to ${code || 'room'}...`;
-  el.btnHost.disabled = true;
-  el.btnJoin.disabled = true;
-  net.joinGame(code, localName);
-});
-
 el.joinCodeInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') el.btnJoin.click();
+  if (e.key === 'Enter') el.btnLobbyPlay?.click();
 });
 
 function requestPlayLock() {
@@ -869,9 +1328,11 @@ function returnToMainMenu() {
   stopRadioComms();
   el.hostRoomBox.classList.add('hidden');
   el.joinStatus.textContent = '';
-  el.btnHost.disabled = false;
-  el.btnJoin.disabled = false;
+  if (el.btnLobbyPlay) el.btnLobbyPlay.disabled = false;
   setLobbyError('');
+  closeDrawers();
+  lobbyShowcase.resetRotation();
+  syncProfileUI();
   el.lobbyOverlay.classList.remove('hidden');
   audio.resetMusicSequence();
   syncMusicState();
@@ -2260,7 +2721,7 @@ function startStoryCampaign() {
   role = 'host';
 
   camera.remove(viewmodel.root);
-  viewmodel = new WeaponViewmodel(camera, 0x2563eb);
+  viewmodel = new WeaponViewmodel(camera, 0x2563eb, profile.equippedSkin);
   if (teammateAvatar) {
     scene.remove(teammateAvatar.root);
     teammateAvatar = null;
@@ -2271,12 +2732,13 @@ function startStoryCampaign() {
   story.totalKills = 0;
 
   sim.players.host = createPlayerState('host', localName, 0, 19);
+  applyPlayerBoosters(sim.players.host, localMatchBoosters);
   localLook.yaw = 0;
   localLook.pitch = 0;
   inputSeq.jump = 0;
   inputSeq.dash = 0;
   inputSeq.reload = 0;
-  prevLocalHp = getDiff().playerMaxHp;
+  prevLocalHp = sim.players.host.maxHp || getDiff().playerMaxHp;
   updateDifficultyBadges(activeDifficulty);
   audio.resetMusicSequence();
   syncMusicState();
@@ -2430,6 +2892,8 @@ function completeCurrentStoryChapter() {
   sim.crate.active = false;
   el.bossHpBox.classList.add('hidden');
 
+  awardCredits(ECONOMY.STORY_CHAPTER_CR);
+
   if (story.chapterIndex >= STORY_CHAPTERS.length - 1) {
     triggerStoryMissionComplete();
     return;
@@ -2440,7 +2904,7 @@ function completeCurrentStoryChapter() {
   const maxHp = p.maxHp || diff.playerMaxHp;
   p.hp = Math.min(maxHp, p.hp + diff.clearHeal);
   audio.playRevive();
-  showBanner(`STAGE ${ch.id} COMPLETE! +${diff.clearHeal} HP`, 2.5);
+  showBanner(`STAGE ${ch.id} COMPLETE! +${diff.clearHeal} HP · +${ECONOMY.STORY_CHAPTER_CR} CR`, 2.8);
   story.transitionTimer = 2.4;
 }
 
@@ -2724,8 +3188,9 @@ function handleLocalEvent(ev) {
     }
     case 'wave_clear': {
       audio.playPickup();
+      awardCredits(ECONOMY.WAVE_CLEAR_CR);
       const healAmt = ev.heal || getDiff().clearHeal;
-      showBanner(`WAVE ${ev.wave} CLEARED! +${healAmt} HP — WEAPON CRATE IN CENTER!`, 3.6);
+      showBanner(`WAVE ${ev.wave} CLEARED! +${healAmt} HP · +${ECONOMY.WAVE_CLEAR_CR} CR — WEAPON CRATE IN CENTER!`, 3.6);
       break;
     }
   }
@@ -2797,6 +3262,8 @@ function sendSnapshotFromHost() {
   net.send({
     type: 'snap',
     df: activeDifficulty,
+    hm: sim.players.host.maxHp,
+    cm: sim.players.client.maxHp,
     w: sim.wave,
     er: sim.enemies.size + sim.spawnQueue.length,
     h: packPlayer(sim.players.host),
@@ -2810,11 +3277,11 @@ function sendSnapshotFromHost() {
 function applySnapshotOnClient(snap) {
   if (snap.df && DIFFICULTY_SETTINGS[snap.df] && snap.df !== activeDifficulty) {
     activeDifficulty = snap.df;
-    const maxHp = getDiff().playerMaxHp;
-    clientState.players.host.maxHp = maxHp;
-    clientState.players.client.maxHp = maxHp;
     updateDifficultyBadges(activeDifficulty);
   }
+  const baseMax = getDiff().playerMaxHp;
+  clientState.players.host.maxHp = snap.hm || baseMax;
+  clientState.players.client.maxHp = snap.cm || baseMax;
   clientState.wave = snap.w;
   clientState.enemiesRemaining = snap.er;
   unpackPlayer(clientState.players.host, snap.h);
@@ -3015,6 +3482,7 @@ function animate(now) {
   }
 
   if (matchPhase === 'playing') {
+    lobbyShowcase.setVisible(false);
     const activeMask = controlActive ? getInputMask() : 0;
     const activeAx = controlActive && isTouchDevice ? joyVec.x : 0;
     const activeAy = controlActive && isTouchDevice ? joyVec.y : 0;
@@ -3257,8 +3725,23 @@ function animate(now) {
       updateHUD(lp, ally, clientState.wave, clientState.enemiesRemaining);
       syncMusicState(lp);
     }
+  } else if (matchPhase === 'lobby') {
+    // Brawl-style Live 3D Character Showcase facing the central hangar pedestal
+    syncMusicState();
+    viewmodel.root.visible = false;
+    lobbyShowcase.setVisible(true);
+    lobbyShowcase.update(dt, timeSec);
+    const dist = window.innerWidth < 680 ? 4.85 : 3.95;
+    const targetCamX = lobbyParallaxX * 0.28;
+    const targetCamY = ARENA.PLATFORM_HEIGHT + 1.54 - lobbyParallaxY * 0.1;
+    camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 8);
+    camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 8);
+    camera.position.z += (dist - camera.position.z) * Math.min(1, dt * 8);
+    camera.lookAt(0, ARENA.PLATFORM_HEIGHT + 1.18, 0);
   } else {
-    // Slow scenic orbit in lobby / gameover background
+    // Slow scenic orbit in gameover / victory background
+    viewmodel.root.visible = false;
+    lobbyShowcase.setVisible(false);
     syncMusicState();
     const angle = timeSec * 0.14;
     camera.position.set(Math.sin(angle) * 24, 11.5, Math.cos(angle) * 24);

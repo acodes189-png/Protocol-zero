@@ -10,82 +10,149 @@
 <body>
   <div id="canvas-container"></div>
 
-  <!-- Tactical Lobby Overlay -->
-  <div id="lobby-overlay" class="overlay active">
-    <div class="lobby-card">
-      <button id="btn-music-lobby" class="btn-music-toggle btn-music-lobby" type="button">MUSIC: ON</button>
-      <div class="brand-header">
-        <span class="badge">CO-OP ARENA PROTOCOL</span>
-        <h1>PROTOCOL: <span class="accent-cyan">ZERO</span></h1>
-        <p class="subtitle">2-Player WebRTC First-Person Survival</p>
-      </div>
+  <!-- Brawl-Style Live 3D Character Showcase Main Menu -->
+  <div id="lobby-overlay" class="lobby-hud active">
+    <!-- Full-screen 360° Drag Zone behind HUD widgets -->
+    <div id="lobby-turntable-zone" aria-label="Drag to rotate operator"></div>
 
-      <div class="form-group">
+    <!-- Top-Left: Callsign & Credits Balance -->
+    <div class="lobby-top-left">
+      <div class="title-strip">
+        <span class="badge-mini">PROTOCOL: <span class="accent-cyan">ZERO</span></span>
+        <div class="cr-pill" title="Operator Credits">
+          <span class="cr-label">CR</span>
+          <span id="lobby-cr-balance" class="cr-val">500</span>
+        </div>
+      </div>
+      <div class="callsign-bar">
         <label for="player-name">CALLSIGN</label>
-        <input id="player-name" type="text" maxlength="14" value="VANGUARD" placeholder="Enter Callsign" autocomplete="off" />
+        <input id="player-name" type="text" maxlength="14" value="VANGUARD" placeholder="CALLSIGN" autocomplete="off" />
       </div>
+      <div id="lobby-active-boosters" class="booster-chips hidden"></div>
+    </div>
 
-      <div class="difficulty-panel">
-        <div class="diff-header">
-          <span class="diff-label">DIFFICULTY</span>
-          <div class="diff-toggle" role="group" aria-label="Difficulty">
-            <button id="btn-diff-recruit" class="diff-btn" data-diff="RECRUIT" type="button">RECRUIT</button>
-            <button id="btn-diff-veteran" class="diff-btn active" data-diff="VETERAN" type="button">VETERAN</button>
-            <button id="btn-diff-nightmare" class="diff-btn" data-diff="NIGHTMARE" type="button">NIGHTMARE</button>
-          </div>
+    <!-- Top-Right: Music Toggle & Difficulty Pill -->
+    <div class="lobby-top-right">
+      <div class="top-right-controls">
+        <div class="diff-toggle lobby-diff-toggle" role="group" aria-label="Difficulty">
+          <button id="btn-diff-recruit" class="diff-btn" data-diff="RECRUIT" type="button">RECRUIT</button>
+          <button id="btn-diff-veteran" class="diff-btn active" data-diff="VETERAN" type="button">VETERAN</button>
+          <button id="btn-diff-nightmare" class="diff-btn" data-diff="NIGHTMARE" type="button">NIGHTMARE</button>
         </div>
-        <div id="diff-summary" class="diff-summary">VETERAN — Standard enemy HP, damage &amp; fire rate</div>
+        <button id="btn-music-lobby" class="btn-music-toggle" type="button">MUSIC: ON</button>
+      </div>
+      <div id="diff-summary" class="diff-summary-pill">VETERAN — Standard enemy HP, damage &amp; fire rate</div>
+    </div>
+
+    <!-- Left Dock: Stacked Tactical Icon Tiles (SKINS & SHOP) -->
+    <div class="lobby-left-dock">
+      <button id="btn-open-skins" class="dock-tile" type="button" title="Operator Skins">
+        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter">
+          <path d="M12 3L8 6H4v5l3 2v8h10v-8l3-2V6h-4l-4-3z" />
+          <path d="M9 11h6M12 11v7" />
+        </svg>
+        <span class="dock-label">SKINS</span>
+      </button>
+      <button id="btn-open-shop" class="dock-tile dock-tile-amber" type="button" title="Armory &amp; Skin Shop">
+        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter">
+          <path d="M4 7h16l-1.5 11h-13L4 7z" />
+          <path d="M9 7V5a3 3 0 0 1 6 0v2" />
+          <path d="M9 12h6" />
+        </svg>
+        <span class="dock-label">SHOP</span>
+      </button>
+    </div>
+
+    <!-- Bottom-Center Subtle Showcase Label (below character pedestal) -->
+    <div class="lobby-center-footer">
+      <span id="lobby-equipped-skin-name" class="skin-tag-pill">STANDARD ISSUE</span>
+      <span class="rotate-hint">DRAG CHARACTER TO ROTATE 360°</span>
+    </div>
+
+    <!-- Bottom-Right Primary Action Area: Mode Tabs + PLAY Button -->
+    <div class="lobby-bottom-right">
+      <div id="lobby-error" class="error-banner hidden"></div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Deployment Mode">
+        <button id="tab-mode-story" class="mode-tab active" data-mode="story" type="button">STORY</button>
+        <button id="tab-mode-host" class="mode-tab" data-mode="host" type="button">HOST CO-OP</button>
+        <button id="tab-mode-join" class="mode-tab" data-mode="join" type="button">JOIN CO-OP</button>
       </div>
 
-      <div class="story-launch-panel">
-        <div class="story-launch-info">
-          <span class="story-tag">4-CHAPTER CAMPAIGN</span>
-          <h2>SINGLE PLAYER: STORY MODE</h2>
-          <p class="panel-desc">Deploy solo into Hangar Zero. Breach, override Grid Lock, survive Reactor Overload, and defeat Warden Prime.</p>
+      <div id="lobby-mode-box" class="lobby-mode-box">
+        <div id="mode-info-story" class="mode-context">
+          <span class="mode-kicker">4-CHAPTER CAMPAIGN</span>
+          <span class="mode-detail">Breach, Override, Reactor Hold &amp; Warden Prime (+150 CR/Stage)</span>
         </div>
-        <button id="btn-story" class="btn btn-story">SINGLE PLAYER: STORY MODE</button>
-      </div>
 
-      <div class="lobby-actions">
-        <div class="action-panel">
-          <h2>HOST MISSION</h2>
-          <p class="panel-desc">Create an arena instance and share your 4-character code.</p>
-          <button id="btn-host" class="btn btn-primary">HOST GAME</button>
-
+        <div id="mode-info-host" class="mode-context hidden">
+          <span class="mode-kicker">2-PLAYER CO-OP HOST</span>
+          <span class="mode-detail">Deploy squad room &amp; earn +50 CR per wave cleared</span>
           <div id="host-room-box" class="room-box hidden">
             <span class="room-label">ROOM CODE</span>
             <div class="room-code-row">
               <span id="room-code-display" class="room-code">----</span>
               <button id="btn-copy-code" class="btn btn-small" type="button">COPY</button>
+              <button id="btn-cancel-host" class="btn btn-small" type="button">CANCEL</button>
             </div>
             <div id="host-status" class="status-text pulse">Waiting for teammate...</div>
           </div>
         </div>
 
-        <div class="divider"><span>OR</span></div>
-
-        <div class="action-panel">
-          <h2>JOIN MISSION</h2>
-          <p class="panel-desc">Enter your teammate's 4-character room code to deploy.</p>
+        <div id="mode-info-join" class="mode-context hidden">
+          <span class="mode-kicker">2-PLAYER CO-OP CLIENT</span>
           <div class="join-row">
             <input id="join-code-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
-            <button id="btn-join" class="btn btn-orange">JOIN GAME</button>
+            <span class="join-hint">4-CHAR ROOM CODE</span>
           </div>
           <div id="join-status" class="status-text"></div>
         </div>
       </div>
 
-      <div id="lobby-error" class="error-banner hidden"></div>
-
-      <div class="controls-legend">
-        <span><b>WASD</b> Move</span>
-        <span><b>SPACE</b> Jump</span>
-        <span><b>SHIFT</b> Dash</span>
-        <span><b>LMB</b> Shoot</span>
-        <span><b>R</b> Reload</span>
-        <span><b>M</b> Music</span>
-      </div>
+      <button id="btn-lobby-play" class="btn-play" type="button">
+        <span class="btn-play-main">PLAY</span>
+        <span id="lobby-play-sub" class="btn-play-sub">SINGLE PLAYER: STORY MODE</span>
+      </button>
     </div>
+
+    <!-- Drawer Backdrop -->
+    <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+    <!-- Skin Selector Slide-Over Drawer -->
+    <aside id="skins-drawer" class="side-drawer hidden" aria-label="Skin Selector">
+      <div class="drawer-header">
+        <div>
+          <span class="drawer-kicker">LOADOUT APPEARANCE</span>
+          <h2>SKIN SELECTOR</h2>
+        </div>
+        <button id="btn-close-skins" class="btn-drawer-close" type="button" aria-label="Close Skins">&times;</button>
+      </div>
+      <div id="skins-list" class="drawer-list"></div>
+    </aside>
+
+    <!-- Armory & Skin Shop Slide-Over Drawer -->
+    <aside id="shop-drawer" class="side-drawer side-drawer-wide hidden" aria-label="Armory Shop">
+      <div class="drawer-header">
+        <div>
+          <span class="drawer-kicker">QUARTERMASTER EXCHANGE</span>
+          <h2>ARMORY SHOP</h2>
+        </div>
+        <div class="drawer-header-right">
+          <div class="cr-pill">
+            <span class="cr-label">CR</span>
+            <span id="shop-cr-balance" class="cr-val">500</span>
+          </div>
+          <button id="btn-close-shop" class="btn-drawer-close" type="button" aria-label="Close Shop">&times;</button>
+        </div>
+      </div>
+      <div id="shop-feedback" class="shop-feedback hidden"></div>
+      <div class="drawer-scroll">
+        <div class="shop-section-title">OPERATOR &amp; WEAPON SKINS</div>
+        <div id="shop-skins-grid" class="shop-grid"></div>
+        <div class="shop-section-title">TACTICAL STARTER PACKS (1-MATCH)</div>
+        <div id="shop-boosters-grid" class="shop-grid"></div>
+      </div>
+    </aside>
   </div>
 
   <!-- Click to Play / Paused Pointer Lock Prompt -->
