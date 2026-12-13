@@ -16,16 +16,18 @@ export class NetworkManager {
     this.conn = null;
     this.isHost = false;
     this.roomCode = '';
+    this.hostDifficulty = 'VETERAN';
     this.connected = false;
     this._hostRetries = 0;
     this._destroyed = false;
     this._connectTimer = null;
   }
 
-  hostGame(playerName) {
+  hostGame(playerName, difficulty = 'VETERAN') {
     this.destroy();
     this._destroyed = false;
     this.isHost = true;
+    this.hostDifficulty = difficulty;
     this._hostRetries = 0;
     this._tryCreateHostPeer(playerName);
   }
@@ -126,7 +128,9 @@ export class NetworkManager {
       if (this._destroyed) return;
       clearTimeout(this._connectTimer);
       this.connected = true;
-      conn.send({ type: 'hello', name: localName });
+      const hello = { type: 'hello', name: localName };
+      if (this.isHost) hello.difficulty = this.hostDifficulty;
+      conn.send(hello);
       this.callbacks.onConnected?.(this.isHost);
     });
 

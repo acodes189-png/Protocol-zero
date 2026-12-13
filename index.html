@@ -24,6 +24,18 @@
         <input id="player-name" type="text" maxlength="14" value="VANGUARD" placeholder="Enter Callsign" autocomplete="off" />
       </div>
 
+      <div class="difficulty-panel">
+        <div class="diff-header">
+          <span class="diff-label">DIFFICULTY</span>
+          <div class="diff-toggle" role="group" aria-label="Difficulty">
+            <button id="btn-diff-recruit" class="diff-btn" data-diff="RECRUIT" type="button">RECRUIT</button>
+            <button id="btn-diff-veteran" class="diff-btn active" data-diff="VETERAN" type="button">VETERAN</button>
+            <button id="btn-diff-nightmare" class="diff-btn" data-diff="NIGHTMARE" type="button">NIGHTMARE</button>
+          </div>
+        </div>
+        <div id="diff-summary" class="diff-summary">VETERAN — Standard enemy HP, damage &amp; fire rate</div>
+      </div>
+
       <div class="story-launch-panel">
         <div class="story-launch-info">
           <span class="story-tag">4-CHAPTER CAMPAIGN</span>
@@ -100,7 +112,10 @@
     <div class="hud-top">
       <div class="hud-chip">
         <span id="hud-wave-label" class="chip-label">WAVE</span>
-        <span id="hud-wave" class="chip-value accent-cyan">1</span>
+        <div class="wave-value-row">
+          <span id="hud-wave" class="chip-value accent-cyan">1</span>
+          <span id="hud-diff-badge" class="diff-badge diff-veteran">[VETERAN]</span>
+        </div>
       </div>
       <div class="hud-chip">
         <span id="hud-enemies-label" class="chip-label">HOSTILES</span>
@@ -246,6 +261,9 @@
     <div class="gameover-card">
       <div class="badge badge-red">SQUAD ELIMINATED</div>
       <h2>MISSION TERMINATED</h2>
+      <div class="modal-diff-row">
+        <span id="go-diff-badge" class="diff-badge diff-veteran">[VETERAN]</span>
+      </div>
       <div class="stat-highlight">
         <span>WAVE REACHED</span>
         <strong id="go-wave">1</strong>
@@ -270,6 +288,9 @@
     <div class="gameover-card">
       <div id="story-end-badge" class="badge badge-red">SIGNAL LOST</div>
       <h2 id="story-end-title">MISSION FAILED</h2>
+      <div class="modal-diff-row">
+        <span id="story-end-diff" class="diff-badge diff-veteran">[VETERAN]</span>
+      </div>
       <p id="story-end-sub" class="panel-desc story-end-sub">Chapter 1: BREACH</p>
       <div id="story-stats-grid" class="go-scoreboard hidden">
         <div class="go-player">

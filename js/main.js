@@ -5,11 +5,11 @@ import {
   CRATE_LIFETIME,
   CRATE_PICKUP_RADIUS,
   CRATE_WEAPON_IDS,
+  DIFFICULTY_SETTINGS,
   ENEMY_TYPES,
   NETWORK,
   PLAYER,
   STORY_CHAPTERS,
-  STORY_CHAPTER_HEAL,
   TERMINAL_MAX_HP,
   WEAPONS,
 } from './config.js';
@@ -33,6 +33,10 @@ const el = {
   canvasContainer: document.getElementById('canvas-container'),
   lobbyOverlay: document.getElementById('lobby-overlay'),
   playerName: document.getElementById('player-name'),
+  btnDiffRecruit: document.getElementById('btn-diff-recruit'),
+  btnDiffVeteran: document.getElementById('btn-diff-veteran'),
+  btnDiffNightmare: document.getElementById('btn-diff-nightmare'),
+  diffSummary: document.getElementById('diff-summary'),
   btnStory: document.getElementById('btn-story'),
   btnHost: document.getElementById('btn-host'),
   hostRoomBox: document.getElementById('host-room-box'),
@@ -54,6 +58,7 @@ const el = {
   damageVignette: document.getElementById('damage-vignette'),
   hudWaveLabel: document.getElementById('hud-wave-label'),
   hudWave: document.getElementById('hud-wave'),
+  hudDiffBadge: document.getElementById('hud-diff-badge'),
   hudEnemiesLabel: document.getElementById('hud-enemies-label'),
   hudEnemies: document.getElementById('hud-enemies'),
   hudKills: document.getElementById('hud-kills'),
@@ -97,6 +102,7 @@ const el = {
 
   gameoverOverlay: document.getElementById('gameover-overlay'),
   goWave: document.getElementById('go-wave'),
+  goDiffBadge: document.getElementById('go-diff-badge'),
   goP1Name: document.getElementById('go-p1-name'),
   goP1Kills: document.getElementById('go-p1-kills'),
   goP2Name: document.getElementById('go-p2-name'),
@@ -107,6 +113,7 @@ const el = {
   storyEndOverlay: document.getElementById('story-end-overlay'),
   storyEndBadge: document.getElementById('story-end-badge'),
   storyEndTitle: document.getElementById('story-end-title'),
+  storyEndDiff: document.getElementById('story-end-diff'),
   storyEndSub: document.getElementById('story-end-sub'),
   storyStatsGrid: document.getElementById('story-stats-grid'),
   storyTotalTime: document.getElementById('story-total-time'),
@@ -217,6 +224,38 @@ let role = 'host'; // 'host' | 'client'
 let localName = 'VANGUARD';
 let remoteName = 'ALLY';
 let matchPhase = 'lobby'; // 'lobby' | 'playing' | 'gameover'
+let selectedDifficulty = 'VETERAN';
+let activeDifficulty = 'VETERAN';
+
+function getDiff() {
+  return DIFFICULTY_SETTINGS[activeDifficulty] || DIFFICULTY_SETTINGS.VETERAN;
+}
+
+function applyBadgeElement(node, diffId) {
+  if (!node) return;
+  const d = DIFFICULTY_SETTINGS[diffId] || DIFFICULTY_SETTINGS.VETERAN;
+  node.textContent = `[${d.label}]`;
+  node.className = `diff-badge diff-${d.id.toLowerCase()}`;
+}
+
+function updateDifficultyBadges(diffId = activeDifficulty) {
+  applyBadgeElement(el.hudDiffBadge, diffId);
+  applyBadgeElement(el.goDiffBadge, diffId);
+  applyBadgeElement(el.storyEndDiff, diffId);
+}
+
+function setLobbyDifficulty(diffId) {
+  if (!DIFFICULTY_SETTINGS[diffId]) return;
+  selectedDifficulty = diffId;
+  activeDifficulty = diffId;
+  for (const btn of [el.btnDiffRecruit, el.btnDiffVeteran, el.btnDiffNightmare]) {
+    btn?.classList.toggle('active', btn.dataset.diff === diffId);
+  }
+  if (el.diffSummary) {
+    el.diffSummary.textContent = DIFFICULTY_SETTINGS[diffId].summary;
+  }
+  updateDifficultyBadges(diffId);
+}
 
 const hostRaycaster = new THREE.Raycaster();
 const tmpVec = new THREE.Vector3();
@@ -234,6 +273,7 @@ let clientReloadElapsed = 0;
 let clientPredictedPos = new THREE.Vector3(6, 0, 18);
 
 function createPlayerState(id, name, spawnX, spawnZ) {
+  const maxHp = getDiff().playerMaxHp;
   return {
     id,
     name,
@@ -246,8 +286,8 @@ function createPlayerState(id, name, spawnX, spawnZ) {
     yaw: 0,
     pitch: 0,
     grounded: true,
-    hp: PLAYER.MAX_HP,
-    maxHp: PLAYER.MAX_HP,
+    hp: maxHp,
+    maxHp,
     graceTimer: 0,
     downed: false,
     downedTimer: 0,
@@ -516,7 +556,8 @@ function resetMatchState() {
   inputSeq.jump = 0;
   inputSeq.dash = 0;
   inputSeq.reload = 0;
-  prevLocalHp = PLAYER.MAX_HP;
+  prevLocalHp = getDiff().playerMaxHp;
+  updateDifficultyBadges(activeDifficulty);
 
   const mySpawnX = role === 'host' ? -5 : 5;
   clientPredictedPos.set(mySpawnX, 0, 19);
@@ -553,6 +594,9 @@ const net = new NetworkManager({
   onConnected(isHostRole) {
     gameMode = 'coop';
     role = isHostRole ? 'host' : 'client';
+    if (role === 'host') {
+      activeDifficulty = selectedDifficulty;
+    }
     localName = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
 
     // Build viewmodel & teammate avatar with proper role colors
@@ -593,6 +637,16 @@ const net = new NetworkManager({
         sim.players.client.name = remoteName;
         sim.players.host.name = localName;
       } else {
+        if (msg.difficulty && DIFFICULTY_SETTINGS[msg.difficulty]) {
+          activeDifficulty = msg.difficulty;
+          const maxHp = getDiff().playerMaxHp;
+          clientState.players.host.maxHp = maxHp;
+          clientState.players.client.maxHp = maxHp;
+          clientState.players.host.hp = maxHp;
+          clientState.players.client.hp = maxHp;
+          prevLocalHp = maxHp;
+          updateDifficultyBadges(activeDifficulty);
+        }
         clientState.players.host.name = remoteName;
         clientState.players.client.name = localName;
       }
@@ -645,10 +699,17 @@ const net = new NetworkManager({
 });
 
 // ---------- Lobby & UI Events ----------
+for (const btn of [el.btnDiffRecruit, el.btnDiffVeteran, el.btnDiffNightmare]) {
+  btn?.addEventListener('click', () => {
+    setLobbyDifficulty(btn.dataset.diff);
+  });
+}
+
 el.btnStory.addEventListener('click', () => {
   audio.unlock();
   setLobbyError('');
   net.destroy();
+  activeDifficulty = selectedDifficulty;
   localName = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
   startStoryCampaign();
   if (!isTouchDevice) {
@@ -659,10 +720,11 @@ el.btnStory.addEventListener('click', () => {
 el.btnHost.addEventListener('click', () => {
   audio.unlock();
   setLobbyError('');
+  activeDifficulty = selectedDifficulty;
   localName = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
   el.btnHost.disabled = true;
   el.btnJoin.disabled = true;
-  net.hostGame(localName);
+  net.hostGame(localName, selectedDifficulty);
 });
 
 el.btnCopyCode.addEventListener('click', () => {
@@ -1003,7 +1065,7 @@ function getInputMask() {
 }
 
 function buildWaveQueue(wave) {
-  const count = 4 + wave * 3;
+  const count = Math.max(1, Math.round((4 + wave * 3) * getDiff().spawnCountMult));
   const queue = [];
 
   if (wave >= 4) {
@@ -1068,14 +1130,15 @@ function spawnEnemyOnHost(type, fixedPos = null) {
     z = best[1] + (Math.random() - 0.5) * 2.2;
   }
 
+  const diff = getDiff();
   const y = type === 'stalker' ? cfg.hoverHeight : 0;
   const waveScale = gameMode === 'coop' ? (sim.wave - 1) * cfg.hpPerWave : 0;
-  const maxHp = cfg.baseHp + waveScale;
+  const maxHp = Math.round((cfg.baseHp + waveScale) * diff.enemyHpMult);
 
   const initCd =
     type === 'stalker'
-      ? 0.9 + Math.random() * (cfg.fireCooldownMax - 0.9)
-      : 0.5 + Math.random() * 0.5;
+      ? (0.9 + Math.random() * (cfg.fireCooldownMax - 0.9)) * diff.fireCooldownMult
+      : (0.5 + Math.random() * 0.5) * diff.fireCooldownMult;
 
   const visual = spawnEnemyVisualInMap(sim.enemies, id, type, x, y, z, 0);
   sim.enemies.set(id, {
@@ -1560,8 +1623,10 @@ function damageEnemyOnHost(eid, baseDamage, isWeakpoint, attacker, hitPoint, ray
 
 function applyDamageToPlayer(p, amount) {
   if (p.downed || matchPhase !== 'playing' || p.graceTimer > 0) return;
+  const diff = getDiff();
+  const scaledDamage = Math.max(1, Math.round(amount * diff.enemyDamageMult));
   p.graceTimer = PLAYER.DAMAGE_GRACE_DURATION;
-  p.hp = Math.max(0, p.hp - amount);
+  p.hp = Math.max(0, p.hp - scaledDamage);
   if (p.id === role) {
     prevLocalHp = p.hp;
     triggerDamageFlash();
@@ -1572,7 +1637,7 @@ function applyDamageToPlayer(p, amount) {
       return;
     }
     p.downed = true;
-    p.downedTimer = PLAYER.DOWNED_DURATION;
+    p.downedTimer = diff.downedDuration;
     p.reviveProgress = 0;
     p.reloading = false;
     emitEvent({ k: 'downed', who: p.id });
@@ -1719,9 +1784,21 @@ function updateEnemiesOnHost(dt, timeSec) {
             e.visual.flashTarget.material = e.visual.baseFlashMat;
           }
           if (e.visual.ringMesh) e.visual.ringMesh.material = sharedAssets.stalkerCoreMat;
-          e.attackCd = cfg.fireCooldownMin + Math.random() * (cfg.fireCooldownMax - cfg.fireCooldownMin);
+          e.attackCd =
+            (cfg.fireCooldownMin + Math.random() * (cfg.fireCooldownMax - cfg.fireCooldownMin)) *
+            getDiff().fireCooldownMult;
           // Fire dodgeable red energy bolt toward player's current position at moment of firing
-          spawnEnemyOrb(e.x, e.y, e.z, target.x, targetChestY, target.z, cfg.boltSpeed, cfg.boltDamage, 'stalker');
+          spawnEnemyOrb(
+            e.x,
+            e.y,
+            e.z,
+            target.x,
+            targetChestY,
+            target.z,
+            cfg.boltSpeed * getDiff().orbSpeedMult,
+            cfg.boltDamage,
+            'stalker'
+          );
         }
       } else {
         if (e.visual.flashTimer <= 0) {
@@ -1759,8 +1836,18 @@ function updateEnemiesOnHost(dt, timeSec) {
           e.locking = false;
         } else if (e.lockTimer <= 0) {
           e.locking = false;
-          e.attackCd = cfg.fireCooldown;
-          spawnEnemyOrb(muzzleX, eyeY, muzzleZ, target.x, targetChestY, target.z, cfg.orbSpeed, cfg.orbDamage, 'tripod');
+          e.attackCd = cfg.fireCooldown * getDiff().fireCooldownMult;
+          spawnEnemyOrb(
+            muzzleX,
+            eyeY,
+            muzzleZ,
+            target.x,
+            targetChestY,
+            target.z,
+            cfg.orbSpeed * getDiff().orbSpeedMult,
+            cfg.orbDamage,
+            'tripod'
+          );
         }
       } else {
         // Maintain mid-range distance + separation
@@ -1835,7 +1922,7 @@ function updateEnemiesOnHost(dt, timeSec) {
       const meleeDist = isBoss ? 3.2 : 2.35;
       const fireRange = isBoss ? 40 : 28;
       if (horizDist <= meleeDist && e.attackCd <= 0) {
-        e.attackCd = 1.2;
+        e.attackCd = 1.2 * getDiff().fireCooldownMult;
         applyDamageToPlayer(target, cfg.meleeDamage);
       } else if (isBoss) {
         // Boss shoulder cannons: telegraphed dodgeable energy wave fan
@@ -1843,7 +1930,7 @@ function updateEnemiesOnHost(dt, timeSec) {
           e.telegraphTimer -= dt;
           if (e.telegraphTimer <= 0) {
             e.telegraphing = false;
-            e.attackCd = cfg.fireCooldown;
+            e.attackCd = cfg.fireCooldown * getDiff().fireCooldownMult;
             const rx = Math.cos(e.yaw);
             const rz = -Math.sin(e.yaw);
             const aimYaw = Math.atan2(-(target.x - e.x), -(target.z - e.z));
@@ -1855,7 +1942,17 @@ function updateEnemiesOnHost(dt, timeSec) {
               const sz = e.z + rz * side * 2.45;
               const tx = sx - Math.sin(ang) * 18;
               const tz = sz - Math.cos(ang) * 18;
-              spawnEnemyOrb(sx, gunY, sz, tx, targetY, tz, cfg.orbSpeed, cfg.orbDamage, 'warden');
+              spawnEnemyOrb(
+                sx,
+                gunY,
+                sz,
+                tx,
+                targetY,
+                tz,
+                cfg.orbSpeed * getDiff().orbSpeedMult,
+                cfg.orbDamage,
+                'warden'
+              );
             }
           }
         } else if (
@@ -1873,8 +1970,8 @@ function updateEnemiesOnHost(dt, timeSec) {
         e.attackCd <= 0 &&
         hasLineOfSight(e.x, gunY, e.z, target.x, targetY, target.z)
       ) {
-        e.attackCd = cfg.fireCooldown;
-        spawnEnemyOrb(e.x, gunY, e.z, target.x, targetY, target.z, cfg.orbSpeed, cfg.orbDamage, 'jug');
+        e.attackCd = cfg.fireCooldown * getDiff().fireCooldownMult;
+        spawnEnemyOrb(e.x, gunY, e.z, target.x, targetY, target.z, cfg.orbSpeed * getDiff().orbSpeedMult, cfg.orbDamage, 'jug');
       }
 
       e.visual.root.position.set(e.x, e.y, e.z);
@@ -2001,6 +2098,7 @@ function triggerGameOverOnHost() {
     wave: sim.wave,
     hk: sim.players.host.kills,
     ck: sim.players.client.kills,
+    df: activeDifficulty,
   });
   showGameOverModal(sim.wave, sim.players.host.name, sim.players.host.kills, sim.players.client.name, sim.players.client.kills);
 }
@@ -2065,14 +2163,16 @@ function updateWavesAndCrateOnHost(dt) {
     }
   } else if (sim.enemies.size === 0) {
     // Wave cleared!
+    const diff = getDiff();
     for (const p of [sim.players.host, sim.players.client]) {
       if (!p.downed) {
-        p.hp = Math.min(PLAYER.MAX_HP, p.hp + PLAYER.WAVE_HEAL_HP);
+        const maxHp = p.maxHp || diff.playerMaxHp;
+        p.hp = Math.min(maxHp, p.hp + diff.clearHeal);
       }
     }
     const crateWeapon = spawnCenterWeaponCrate();
 
-    emitEvent({ k: 'wave_clear', wave: sim.wave, w: crateWeapon });
+    emitEvent({ k: 'wave_clear', wave: sim.wave, w: crateWeapon, heal: diff.clearHeal });
     sim.wave++;
     sim.waveState = 'intermission';
     sim.intermissionTimer = 4.5;
@@ -2101,7 +2201,8 @@ function startStoryCampaign() {
   inputSeq.jump = 0;
   inputSeq.dash = 0;
   inputSeq.reload = 0;
-  prevLocalHp = PLAYER.MAX_HP;
+  prevLocalHp = getDiff().playerMaxHp;
+  updateDifficultyBadges(activeDifficulty);
 
   el.lobbyOverlay.classList.add('hidden');
   el.storyEndOverlay.classList.add('hidden');
@@ -2228,7 +2329,8 @@ function retryCurrentStoryChapter() {
   inputSeq.jump = 0;
   inputSeq.dash = 0;
   inputSeq.reload = 0;
-  prevLocalHp = PLAYER.MAX_HP;
+  prevLocalHp = getDiff().playerMaxHp;
+  updateDifficultyBadges(activeDifficulty);
   el.storyEndOverlay.classList.add('hidden');
   if (isTouchDevice) {
     el.pointerOverlay.classList.add('hidden');
@@ -2254,10 +2356,12 @@ function completeCurrentStoryChapter() {
     return;
   }
 
+  const diff = getDiff();
   const p = sim.players.host;
-  p.hp = Math.min(PLAYER.MAX_HP, p.hp + STORY_CHAPTER_HEAL);
+  const maxHp = p.maxHp || diff.playerMaxHp;
+  p.hp = Math.min(maxHp, p.hp + diff.clearHeal);
   audio.playRevive();
-  showBanner(`STAGE ${ch.id} COMPLETE! +${STORY_CHAPTER_HEAL} HP`, 2.5);
+  showBanner(`STAGE ${ch.id} COMPLETE! +${diff.clearHeal} HP`, 2.5);
   story.transitionTimer = 2.4;
 }
 
@@ -2276,6 +2380,7 @@ function triggerStoryMissionFailed() {
   el.storyEndSub.textContent = `Fallen in Chapter ${ch.id}: ${ch.name}`;
   el.storyStatsGrid.classList.add('hidden');
   el.btnRetryChapter.classList.remove('hidden');
+  updateDifficultyBadges(activeDifficulty);
   el.pointerOverlay.classList.add('hidden');
   el.storyEndOverlay.classList.remove('hidden');
 }
@@ -2299,6 +2404,7 @@ function triggerStoryMissionComplete() {
   el.storyEndSub.textContent = 'Warden Prime neutralized. Hangar Zero secured.';
   el.storyStatsGrid.classList.remove('hidden');
   el.btnRetryChapter.classList.add('hidden');
+  updateDifficultyBadges(activeDifficulty);
   el.pointerOverlay.classList.add('hidden');
   el.storyEndOverlay.classList.remove('hidden');
 }
@@ -2327,18 +2433,20 @@ function updateStoryMode(dt) {
 
   const chIdx = story.chapterIndex;
   if (chIdx === 0) {
-    // Stage 1: AMBUSH — 8 Hover-Stalkers + explosive center barrels
-    const target = STORY_CHAPTERS[0].targetKills;
+    // Stage 1: AMBUSH — Hover-Stalkers + explosive center barrels
+    const diff = getDiff();
+    const target = Math.max(1, Math.round(STORY_CHAPTERS[0].targetKills * diff.spawnCountMult));
+    const maxActive = Math.round(8 * diff.spawnCountMult);
     if (story.chapterKills >= target) {
       completeCurrentStoryChapter();
       return;
     }
-    if (story.chapterSpawned < target && sim.enemies.size < 8) {
+    if (story.chapterSpawned < target && sim.enemies.size < maxActive) {
       story.spawnTimer -= dt;
       if (story.spawnTimer <= 0) {
         spawnEnemyOnHost('stalker');
         story.chapterSpawned++;
-        story.spawnTimer = 0.65;
+        story.spawnTimer = 0.65 / diff.spawnCountMult;
       }
     }
     el.storyObjectiveText.textContent = `Hover-Stalkers Cleared: ${story.chapterKills} / ${target}`;
@@ -2366,12 +2474,12 @@ function updateStoryMode(dt) {
       return;
     }
 
-    if (sim.enemies.size < 5) {
+    if (sim.enemies.size < Math.round(5 * getDiff().spawnCountMult)) {
       story.spawnTimer -= dt;
       if (story.spawnTimer <= 0) {
         const type = Math.random() < 0.7 ? 'tripod' : 'stalker';
         spawnEnemyOnHost(type);
-        story.spawnTimer = 2.6;
+        story.spawnTimer = 2.6 / getDiff().spawnCountMult;
       }
     }
   } else if (chIdx === 2) {
@@ -2384,19 +2492,20 @@ function updateStoryMode(dt) {
       return;
     }
 
-    if (sim.enemies.size < 7) {
+    const maxHoldEnemies = Math.round(7 * getDiff().spawnCountMult);
+    if (sim.enemies.size < maxHoldEnemies) {
       story.spawnTimer -= dt;
       if (story.spawnTimer <= 0) {
         const roll = Math.random();
         const type = roll < 0.6 ? 'stalker' : 'tripod';
         spawnEnemyOnHost(type);
-        story.spawnTimer = 1.45;
+        story.spawnTimer = 1.45 / getDiff().spawnCountMult;
       }
     }
     story.heavyTimer -= dt;
-    if (story.heavyTimer <= 0 && sim.enemies.size < 7) {
+    if (story.heavyTimer <= 0 && sim.enemies.size < maxHoldEnemies) {
       spawnEnemyOnHost('juggernaut');
-      story.heavyTimer = 14.0;
+      story.heavyTimer = 14.0 / getDiff().spawnCountMult;
     }
 
     if (!sim.crate.active) {
@@ -2447,6 +2556,9 @@ function emitEvent(ev) {
 
 function handleClientEvent(ev) {
   if (ev.k === 'gameover') {
+    if (ev.df && DIFFICULTY_SETTINGS[ev.df]) {
+      activeDifficulty = ev.df;
+    }
     matchPhase = 'gameover';
     setTouchOverlayVisible(false);
     if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
@@ -2530,7 +2642,8 @@ function handleLocalEvent(ev) {
     }
     case 'wave_clear': {
       audio.playPickup();
-      showBanner(`WAVE ${ev.wave} CLEARED! +25 HP — WEAPON CRATE IN CENTER!`, 3.6);
+      const healAmt = ev.heal || getDiff().clearHeal;
+      showBanner(`WAVE ${ev.wave} CLEARED! +${healAmt} HP — WEAPON CRATE IN CENTER!`, 3.6);
       break;
     }
   }
@@ -2601,6 +2714,7 @@ function sendSnapshotFromHost() {
 
   net.send({
     type: 'snap',
+    df: activeDifficulty,
     w: sim.wave,
     er: sim.enemies.size + sim.spawnQueue.length,
     h: packPlayer(sim.players.host),
@@ -2612,6 +2726,13 @@ function sendSnapshotFromHost() {
 }
 
 function applySnapshotOnClient(snap) {
+  if (snap.df && DIFFICULTY_SETTINGS[snap.df] && snap.df !== activeDifficulty) {
+    activeDifficulty = snap.df;
+    const maxHp = getDiff().playerMaxHp;
+    clientState.players.host.maxHp = maxHp;
+    clientState.players.client.maxHp = maxHp;
+    updateDifficultyBadges(activeDifficulty);
+  }
   clientState.wave = snap.w;
   clientState.enemiesRemaining = snap.er;
   unpackPlayer(clientState.players.host, snap.h);
@@ -2699,6 +2820,7 @@ function showGameOverModal(wave, p1Name, p1Kills, p2Name, p2Kills) {
     el.goWaitMsg.classList.remove('hidden');
   }
 
+  updateDifficultyBadges(activeDifficulty);
   el.pointerOverlay.classList.add('hidden');
   el.gameoverOverlay.classList.remove('hidden');
 }
@@ -2715,8 +2837,9 @@ function updateHUD(localP, allyP, wave, enemiesRemaining) {
   el.hudKills.textContent = localP.kills;
 
   // Player HP
-  const hpPct = Math.max(0, Math.min(100, (localP.hp / PLAYER.MAX_HP) * 100));
-  el.hudHpText.textContent = `${Math.ceil(localP.hp)} / ${PLAYER.MAX_HP}`;
+  const localMaxHp = localP.maxHp || getDiff().playerMaxHp;
+  const hpPct = Math.max(0, Math.min(100, (localP.hp / localMaxHp) * 100));
+  el.hudHpText.textContent = `${Math.ceil(localP.hp)} / ${localMaxHp}`;
   el.hudHpFill.style.width = `${hpPct}%`;
   el.hudHpFill.className = `bar-fill ${hpPct > 50 ? 'fill-green' : hpPct > 25 ? 'fill-orange' : 'fill-red'}`;
 
@@ -2742,7 +2865,8 @@ function updateHUD(localP, allyP, wave, enemiesRemaining) {
 
   // Teammate Panel
   el.tmName.textContent = allyP.name;
-  const allyPct = Math.max(0, Math.min(100, (allyP.hp / PLAYER.MAX_HP) * 100));
+  const allyMaxHp = allyP.maxHp || getDiff().playerMaxHp;
+  const allyPct = Math.max(0, Math.min(100, (allyP.hp / allyMaxHp) * 100));
   el.tmHpFill.style.width = `${allyPct}%`;
   el.tmHpText.textContent = allyP.downed ? `DOWNED (${allyP.downedTimer.toFixed(1)}s)` : `${Math.ceil(allyP.hp)} HP`;
   el.tmKillsText.textContent = `${allyP.kills} KILLS`;

@@ -202,6 +202,48 @@ export const STORY_CHAPTERS = [
   },
 ];
 
+export const DIFFICULTY_SETTINGS = {
+  RECRUIT: {
+    id: 'RECRUIT',
+    label: 'RECRUIT',
+    enemyHpMult: 0.75,
+    enemyDamageMult: 0.65,
+    fireCooldownMult: 1.35,
+    orbSpeedMult: 0.8,
+    spawnCountMult: 1.0,
+    playerMaxHp: 125,
+    clearHeal: 40,
+    downedDuration: 15.0,
+    summary: 'RECRUIT — 0.75x enemy HP, 0.65x damage, 1.35x slower fire, 125 max HP, +40 HP heal',
+  },
+  VETERAN: {
+    id: 'VETERAN',
+    label: 'VETERAN',
+    enemyHpMult: 1.0,
+    enemyDamageMult: 1.0,
+    fireCooldownMult: 1.0,
+    orbSpeedMult: 1.0,
+    spawnCountMult: 1.0,
+    playerMaxHp: 100,
+    clearHeal: 25,
+    downedDuration: 15.0,
+    summary: 'VETERAN — Standard enemy HP, damage & fire rate',
+  },
+  NIGHTMARE: {
+    id: 'NIGHTMARE',
+    label: 'NIGHTMARE',
+    enemyHpMult: 1.4,
+    enemyDamageMult: 1.5,
+    fireCooldownMult: 0.75,
+    orbSpeedMult: 1.25,
+    spawnCountMult: 1.25,
+    playerMaxHp: 100,
+    clearHeal: 15,
+    downedDuration: 10.0,
+    summary: 'NIGHTMARE — 1.4x enemy HP, 1.5x damage, +25% spawns, 10s downed timer',
+  },
+};
+
 export const NETWORK = {
   ROOM_PREFIX: 'PROTOCOL-ZERO-',
   CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
