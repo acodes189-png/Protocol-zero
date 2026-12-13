@@ -26,6 +26,9 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
   background: var(--bg-dark);
   color: var(--text-main);
   font-family: var(--font-ui);
@@ -35,6 +38,7 @@ html, body {
   position: fixed;
   inset: 0;
   z-index: 1;
+  touch-action: none;
 }
 
 #canvas-container canvas {
@@ -77,6 +81,9 @@ html, body {
   padding: 26px 28px;
   width: 100%;
   max-width: 720px;
+  max-height: 94vh;
+  overflow-y: auto;
+  touch-action: pan-y;
 }
 
 .prompt-card,
@@ -936,15 +943,260 @@ input[type="text"]:focus {
   justify-content: center;
 }
 
+/* Mobile Touch Controls */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  touch-action: none;
+}
+
+#touch-look-zone {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 42%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-joystick-zone {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 42%;
+  height: 58%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-joystick {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(15, 18, 22, 0.52);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.touch-joystick-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.42);
+  border: 1px solid var(--cyan);
+}
+
+.touch-actions {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.touch-action-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.touch-btn {
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 2px;
+  background: rgba(15, 18, 22, 0.65);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.touch-btn:active,
+.touch-btn.active {
+  background: rgba(56, 189, 248, 0.3);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.touch-btn-sm {
+  min-width: 56px;
+  min-height: 48px;
+  padding: 0 10px;
+}
+
+.touch-btn-md {
+  min-width: 60px;
+  min-height: 54px;
+  padding: 0 10px;
+}
+
+.touch-btn-fire {
+  min-width: 68px;
+  min-height: 68px;
+  border-color: rgba(239, 68, 68, 0.7);
+  background: rgba(239, 68, 68, 0.24);
+  color: var(--text-main);
+  font-size: 12px;
+}
+
+.touch-btn-fire:active,
+.touch-btn-fire.active {
+  background: rgba(239, 68, 68, 0.55);
+  border-color: var(--red);
+  color: #ffffff;
+}
+
+/* Touch Device HUD Repositioning (keep center & bottom thumb zones clear) */
+body.touch-device .hud-bottom-left {
+  bottom: 150px;
+  left: 14px;
+  width: 158px;
+  padding: 7px 9px;
+  gap: 6px;
+}
+
+body.touch-device .hud-bottom-right {
+  bottom: 158px;
+  right: 14px;
+  min-width: 128px;
+  padding: 7px 10px;
+}
+
+body.touch-device .ammo-current {
+  font-size: 21px;
+}
+
+body.touch-device .teammate-panel {
+  top: 10px;
+  left: 10px;
+  width: 136px;
+  padding: 6px 8px;
+}
+
 @media (max-width: 680px) {
+  .overlay {
+    padding: 10px;
+  }
+  .lobby-card,
+  .prompt-card,
+  .gameover-card {
+    padding: 16px;
+  }
+  h1 {
+    font-size: 24px;
+    letter-spacing: 2px;
+  }
   .story-launch-panel {
     flex-direction: column;
     align-items: stretch;
   }
   .lobby-actions {
     grid-template-columns: 1fr;
+    gap: 10px;
   }
   .divider {
     padding: 2px 0;
+  }
+  .room-code {
+    font-size: 20px;
+    letter-spacing: 4px;
+  }
+  .join-row input {
+    width: 84px;
+    font-size: 15px;
+  }
+  .hud-top {
+    top: 8px;
+    gap: 6px;
+  }
+  .hud-chip {
+    min-width: 58px;
+    padding: 4px 8px;
+  }
+  .chip-label {
+    font-size: 9px;
+  }
+  .chip-value {
+    font-size: 15px;
+  }
+  .story-objective {
+    top: 56px;
+    max-width: 94vw;
+    padding: 4px 10px;
+    gap: 6px;
+    white-space: normal;
+    text-align: center;
+  }
+  .boss-hp-box {
+    top: 90px;
+    width: 86vw;
+  }
+  .comms-banner {
+    top: 136px;
+    font-size: 10px;
+    padding: 6px 10px;
+  }
+  .hud-banner {
+    top: 62px;
+    font-size: 11px;
+    padding: 5px 12px;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .story-end-actions {
+    flex-direction: column;
+  }
+}
+
+@media (max-height: 500px) {
+  .overlay {
+    align-items: flex-start;
+    padding: 10px;
+  }
+  .lobby-card {
+    padding: 14px 16px;
+  }
+  .brand-header {
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-size: 22px;
+  }
+  .touch-joystick {
+    width: 106px;
+    height: 106px;
+    left: 12px;
+    bottom: 12px;
+  }
+  .touch-joystick-knob {
+    width: 42px;
+    height: 42px;
+  }
+  body.touch-device .hud-bottom-left {
+    bottom: 128px;
+    left: 12px;
+    width: 146px;
+  }
+  body.touch-device .hud-bottom-right {
+    bottom: 148px;
+    right: 12px;
   }
 }

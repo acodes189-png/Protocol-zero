@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PROTOCOL: ZERO — 3D Co-Op Arena Shooter</title>
   <link rel="stylesheet" href="./style.css" />
   <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
@@ -218,6 +218,26 @@
     <div id="hud-disconnect" class="disconnect-banner hidden">
       <span id="hud-disconnect-msg">Teammate disconnected.</span>
       <button id="btn-back-lobby" class="btn btn-small" type="button">RETURN TO LOBBY</button>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Controls Overlay (only visible on touch devices during active play) -->
+  <div id="touch-controls" class="hidden">
+    <div id="touch-look-zone"></div>
+    <div id="touch-joystick-zone" class="touch-joystick-zone">
+      <div id="touch-joystick" class="touch-joystick">
+        <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
+      </div>
+    </div>
+    <div class="touch-actions">
+      <div class="touch-action-row">
+        <button id="btn-touch-dash" class="touch-btn touch-btn-sm" type="button">DASH</button>
+        <button id="btn-touch-reload" class="touch-btn touch-btn-sm" type="button">RELOAD</button>
+      </div>
+      <div class="touch-action-row">
+        <button id="btn-touch-jump" class="touch-btn touch-btn-md" type="button">JUMP</button>
+        <button id="btn-touch-fire" class="touch-btn touch-btn-fire" type="button">FIRE</button>
+      </div>
     </div>
   </div>
 

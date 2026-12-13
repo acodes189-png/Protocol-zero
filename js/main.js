@@ -113,6 +113,16 @@ const el = {
   storyTotalKills: document.getElementById('story-total-kills'),
   btnRetryChapter: document.getElementById('btn-retry-chapter'),
   btnStoryMenu: document.getElementById('btn-story-menu'),
+
+  touchControls: document.getElementById('touch-controls'),
+  touchLookZone: document.getElementById('touch-look-zone'),
+  touchJoystickZone: document.getElementById('touch-joystick-zone'),
+  touchJoystick: document.getElementById('touch-joystick'),
+  touchJoystickKnob: document.getElementById('touch-joystick-knob'),
+  btnTouchDash: document.getElementById('btn-touch-dash'),
+  btnTouchReload: document.getElementById('btn-touch-reload'),
+  btnTouchJump: document.getElementById('btn-touch-jump'),
+  btnTouchFire: document.getElementById('btn-touch-fire'),
 };
 
 // ---------- Three.js Core Setup (Strict Hardware Optimization) ----------
@@ -147,6 +157,11 @@ window.addEventListener('resize', () => {
 });
 
 // ---------- Input State ----------
+const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if (isTouchDevice) {
+  document.body.classList.add('touch-device');
+}
+
 const PITCH_LIMIT = Math.PI / 2.2;
 const keys = { w: false, s: false, a: false, d: false };
 const localLook = { yaw: 0, pitch: 0 };
@@ -156,6 +171,45 @@ let mouseDown = false;
 let inputSeq = { jump: 0, dash: 0, reload: 0 };
 let pointerLocked = false;
 const tmpMuzzlePos = new THREE.Vector3();
+
+// Mobile multi-touch state
+let joyTouchId = null;
+const joyVec = { x: 0, y: 0 };
+let lookTouchId = null;
+let lookLastX = 0;
+let lookLastY = 0;
+const fireTouchIds = new Set();
+let touchShooting = false;
+
+function isControlActive() {
+  return matchPhase === 'playing' && (isTouchDevice || document.pointerLockElement === renderer.domElement);
+}
+
+function resetTouchInputs() {
+  joyTouchId = null;
+  joyVec.x = 0;
+  joyVec.y = 0;
+  if (el.touchJoystickKnob) {
+    el.touchJoystickKnob.style.transform = 'translate(0px, 0px)';
+  }
+  lookTouchId = null;
+  fireTouchIds.clear();
+  touchShooting = false;
+  el.btnTouchFire?.classList.remove('active');
+  el.btnTouchJump?.classList.remove('active');
+  el.btnTouchDash?.classList.remove('active');
+  el.btnTouchReload?.classList.remove('active');
+}
+
+function setTouchOverlayVisible(visible) {
+  if (!el.touchControls) return;
+  if (isTouchDevice && visible) {
+    el.touchControls.classList.remove('hidden');
+  } else {
+    el.touchControls.classList.add('hidden');
+    resetTouchInputs();
+  }
+}
 
 // ---------- Match & Network State ----------
 let gameMode = 'coop'; // 'coop' | 'story'
@@ -225,6 +279,8 @@ const sim = {
   },
   clientInput: {
     mask: 0,
+    ax: 0,
+    ay: 0,
     yaw: 0,
     pitch: 0,
     shooting: false,
@@ -439,6 +495,8 @@ function resetMatchState() {
   sim.players.client = createPlayerState('client', cName, 5, 19);
   sim.clientInput = {
     mask: 0,
+    ax: 0,
+    ay: 0,
     yaw: 0,
     pitch: 0,
     shooting: false,
@@ -473,6 +531,11 @@ function resetMatchState() {
   matchPhase = 'playing';
   el.gameoverOverlay.classList.add('hidden');
   el.hudDisconnect.classList.add('hidden');
+  if (isTouchDevice) {
+    el.pointerOverlay.classList.add('hidden');
+    el.hud.classList.remove('hidden');
+    setTouchOverlayVisible(true);
+  }
   showBanner('WAVE 1 INCOMING', 2.2);
 }
 
@@ -511,10 +574,16 @@ const net = new NetworkManager({
     el.tmHpFill.className = `bar-fill ${role === 'host' ? 'fill-orange' : 'fill-cyan'}`;
 
     resetMatchState();
-    el.pointerOverlay.classList.remove('hidden');
-    el.promptTitle.textContent = 'TEAMMATE LINKED';
-    el.promptSubtitle.textContent = 'Click below to lock cursor and deploy into the arena.';
-    el.btnEngage.textContent = 'CLICK TO PLAY';
+    if (isTouchDevice) {
+      el.pointerOverlay.classList.add('hidden');
+      el.hud.classList.remove('hidden');
+      setTouchOverlayVisible(true);
+    } else {
+      el.pointerOverlay.classList.remove('hidden');
+      el.promptTitle.textContent = 'TEAMMATE LINKED';
+      el.promptSubtitle.textContent = 'Click below to lock cursor and deploy into the arena.';
+      el.btnEngage.textContent = 'CLICK TO PLAY';
+    }
   },
 
   onMessage(msg) {
@@ -533,6 +602,8 @@ const net = new NetworkManager({
 
     if (role === 'host' && msg.type === 'input') {
       sim.clientInput.mask = msg.m | 0;
+      sim.clientInput.ax = msg.ax || 0;
+      sim.clientInput.ay = msg.ay || 0;
       sim.clientInput.yaw = msg.y || 0;
       sim.clientInput.pitch = msg.p || 0;
       sim.clientInput.shooting = !!msg.s;
@@ -549,7 +620,7 @@ const net = new NetworkManager({
         for (const ev of msg.list) handleClientEvent(ev);
       } else if (msg.type === 'reset') {
         resetMatchState();
-        if (!pointerLocked) {
+        if (!isTouchDevice && !pointerLocked) {
           el.pointerOverlay.classList.remove('hidden');
           el.promptTitle.textContent = 'MISSION RESTARTED';
           el.promptSubtitle.textContent = 'Click below to re-engage.';
@@ -561,7 +632,8 @@ const net = new NetworkManager({
   onDisconnected(reason) {
     el.hudDisconnectMsg.textContent = reason || 'Teammate disconnected.';
     el.hudDisconnect.classList.remove('hidden');
-    if (document.pointerLockElement) document.exitPointerLock();
+    setTouchOverlayVisible(false);
+    if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
   },
 
   onError(msg) {
@@ -579,7 +651,9 @@ el.btnStory.addEventListener('click', () => {
   net.destroy();
   localName = (el.playerName.value || 'VANGUARD').trim().toUpperCase().slice(0, 14) || 'VANGUARD';
   startStoryCampaign();
-  renderer.domElement.requestPointerLock?.();
+  if (!isTouchDevice) {
+    renderer.domElement.requestPointerLock?.();
+  }
 });
 
 el.btnHost.addEventListener('click', () => {
@@ -618,7 +692,7 @@ el.joinCodeInput.addEventListener('keydown', (e) => {
 
 function requestPlayLock() {
   audio.unlock();
-  if (matchPhase !== 'playing') return;
+  if (matchPhase !== 'playing' || isTouchDevice) return;
   renderer.domElement.requestPointerLock?.();
 }
 
@@ -629,12 +703,15 @@ el.btnPlayAgain.addEventListener('click', () => {
   audio.unlock();
   resetMatchState();
   net.send({ type: 'reset' });
-  renderer.domElement.requestPointerLock?.();
+  if (!isTouchDevice) {
+    renderer.domElement.requestPointerLock?.();
+  }
 });
 
 function returnToMainMenu() {
   net.destroy();
-  if (document.pointerLockElement) document.exitPointerLock();
+  if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
+  setTouchOverlayVisible(false);
   clearAllEnemies(sim.enemies);
   clearAllEnemies(clientState.enemies);
   clearStoryTerminals();
@@ -675,11 +752,14 @@ el.btnRetryChapter.addEventListener('click', () => {
   if (gameMode !== 'story') return;
   audio.unlock();
   retryCurrentStoryChapter();
-  renderer.domElement.requestPointerLock?.();
+  if (!isTouchDevice) {
+    renderer.domElement.requestPointerLock?.();
+  }
 });
 
 // ---------- Pointer Lock & Keyboard / Mouse ----------
 renderer.domElement.addEventListener('click', () => {
+  if (isTouchDevice) return;
   if (matchPhase === 'playing' && document.pointerLockElement !== renderer.domElement) {
     audio.unlock();
     renderer.domElement.requestPointerLock?.();
@@ -687,6 +767,7 @@ renderer.domElement.addEventListener('click', () => {
 });
 
 document.addEventListener('pointerlockchange', () => {
+  if (isTouchDevice) return;
   pointerLocked = document.pointerLockElement === renderer.domElement;
   if (matchPhase === 'playing') {
     if (pointerLocked) {
@@ -707,17 +788,18 @@ document.addEventListener('pointerlockchange', () => {
 window.addEventListener('blur', () => {
   keys.w = keys.s = keys.a = keys.d = false;
   mouseDown = false;
+  resetTouchInputs();
 });
 
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
+  if (isTouchDevice || document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
   const sens = 0.0022;
   localLook.yaw -= e.movementX * sens;
   localLook.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, localLook.pitch - e.movementY * sens));
 });
 
 window.addEventListener('mousedown', (e) => {
-  if (e.button !== 0 || document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
+  if (isTouchDevice || e.button !== 0 || document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
   audio.unlock();
   mouseDown = true;
 });
@@ -727,7 +809,7 @@ window.addEventListener('mouseup', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (matchPhase !== 'playing' || document.pointerLockElement !== renderer.domElement) return;
+  if (isTouchDevice || matchPhase !== 'playing' || document.pointerLockElement !== renderer.domElement) return;
   if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
   switch (e.code) {
@@ -757,8 +839,166 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
+// ---------- Mobile Multi-Touch Controls ----------
+function updateJoystickFromTouch(clientX, clientY) {
+  const rect = el.touchJoystick.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const maxR = Math.max(24, rect.width * 0.38);
+
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  el.touchJoystickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+
+  const nx = dx / maxR;
+  const ny = -dy / maxR;
+  const mag = Math.hypot(nx, ny);
+  if (mag < 0.12) {
+    joyVec.x = 0;
+    joyVec.y = 0;
+  } else {
+    joyVec.x = nx;
+    joyVec.y = ny;
+  }
+}
+
+el.touchJoystickZone.addEventListener('touchstart', (e) => {
+  if (matchPhase !== 'playing') return;
+  e.preventDefault();
+  audio.unlock();
+  if (joyTouchId === null && e.changedTouches.length > 0) {
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    updateJoystickFromTouch(t.clientX, t.clientY);
+  }
+}, { passive: false });
+
+el.touchJoystickZone.addEventListener('touchmove', (e) => {
+  if (joyTouchId === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) {
+      e.preventDefault();
+      updateJoystickFromTouch(t.clientX, t.clientY);
+      break;
+    }
+  }
+}, { passive: false });
+
+function endJoystickTouch(e) {
+  if (joyTouchId === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) {
+      e.preventDefault();
+      joyTouchId = null;
+      joyVec.x = 0;
+      joyVec.y = 0;
+      el.touchJoystickKnob.style.transform = 'translate(0px, 0px)';
+      break;
+    }
+  }
+}
+el.touchJoystickZone.addEventListener('touchend', endJoystickTouch, { passive: false });
+el.touchJoystickZone.addEventListener('touchcancel', endJoystickTouch, { passive: false });
+
+el.touchLookZone.addEventListener('touchstart', (e) => {
+  if (matchPhase !== 'playing') return;
+  e.preventDefault();
+  audio.unlock();
+  if (lookTouchId === null && e.changedTouches.length > 0) {
+    const t = e.changedTouches[0];
+    lookTouchId = t.identifier;
+    lookLastX = t.clientX;
+    lookLastY = t.clientY;
+  }
+}, { passive: false });
+
+el.touchLookZone.addEventListener('touchmove', (e) => {
+  if (lookTouchId === null || matchPhase !== 'playing') return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      e.preventDefault();
+      const dx = t.clientX - lookLastX;
+      const dy = t.clientY - lookLastY;
+      lookLastX = t.clientX;
+      lookLastY = t.clientY;
+      const touchSens = 0.0044;
+      localLook.yaw -= dx * touchSens;
+      localLook.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, localLook.pitch - dy * touchSens));
+      break;
+    }
+  }
+}, { passive: false });
+
+function endLookTouch(e) {
+  if (lookTouchId === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      e.preventDefault();
+      lookTouchId = null;
+      break;
+    }
+  }
+}
+el.touchLookZone.addEventListener('touchend', endLookTouch, { passive: false });
+el.touchLookZone.addEventListener('touchcancel', endLookTouch, { passive: false });
+
+el.btnTouchFire.addEventListener('touchstart', (e) => {
+  if (matchPhase !== 'playing') return;
+  e.preventDefault();
+  e.stopPropagation();
+  audio.unlock();
+  for (const t of e.changedTouches) fireTouchIds.add(t.identifier);
+  touchShooting = fireTouchIds.size > 0;
+  el.btnTouchFire.classList.add('active');
+}, { passive: false });
+
+function endFireTouch(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  for (const t of e.changedTouches) fireTouchIds.delete(t.identifier);
+  touchShooting = fireTouchIds.size > 0;
+  if (!touchShooting) el.btnTouchFire.classList.remove('active');
+}
+el.btnTouchFire.addEventListener('touchend', endFireTouch, { passive: false });
+el.btnTouchFire.addEventListener('touchcancel', endFireTouch, { passive: false });
+
+function bindTapActionButton(btn, onTrigger) {
+  btn.addEventListener('touchstart', (e) => {
+    if (matchPhase !== 'playing') return;
+    e.preventDefault();
+    e.stopPropagation();
+    audio.unlock();
+    btn.classList.add('active');
+    onTrigger();
+  }, { passive: false });
+  const release = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    btn.classList.remove('active');
+  };
+  btn.addEventListener('touchend', release, { passive: false });
+  btn.addEventListener('touchcancel', release, { passive: false });
+}
+
+bindTapActionButton(el.btnTouchJump, () => { inputSeq.jump++; });
+bindTapActionButton(el.btnTouchDash, () => { inputSeq.dash++; });
+bindTapActionButton(el.btnTouchReload, () => { inputSeq.reload++; });
+
 // ---------- Host Simulation Logic ----------
 function getInputMask() {
+  if (isTouchDevice) {
+    return (
+      (joyVec.y > 0.25 ? 1 : 0) |
+      (joyVec.y < -0.25 ? 2 : 0) |
+      (joyVec.x < -0.25 ? 4 : 0) |
+      (joyVec.x > 0.25 ? 8 : 0)
+    );
+  }
   return (keys.w ? 1 : 0) | (keys.s ? 2 : 0) | (keys.a ? 4 : 0) | (keys.d ? 8 : 0);
 }
 
@@ -905,23 +1145,26 @@ function updatePlayerSim(p, input, dt) {
   p.yaw = input.yaw;
   p.pitch = input.pitch;
 
-  // Movement vector from yaw
+  // Movement vector from yaw (supports discrete WASD or analog mobile joystick)
   const forwardX = -Math.sin(p.yaw);
   const forwardZ = -Math.cos(p.yaw);
   const rightX = Math.cos(p.yaw);
   const rightZ = -Math.sin(p.yaw);
 
-  let moveX = 0;
-  let moveZ = 0;
-  if (input.mask & 1) { moveX += forwardX; moveZ += forwardZ; }
-  if (input.mask & 2) { moveX -= forwardX; moveZ -= forwardZ; }
-  if (input.mask & 4) { moveX -= rightX; moveZ -= rightZ; }
-  if (input.mask & 8) { moveX += rightX; moveZ += rightZ; }
+  let forwardInput = (input.mask & 1 ? 1 : 0) - (input.mask & 2 ? 1 : 0);
+  let rightInput = (input.mask & 8 ? 1 : 0) - (input.mask & 4 ? 1 : 0);
+  if (input.ax || input.ay) {
+    forwardInput = input.ay || 0;
+    rightInput = input.ax || 0;
+  }
 
-  const moveLen = Math.hypot(moveX, moveZ);
-  if (moveLen > 0) {
-    moveX /= moveLen;
-    moveZ /= moveLen;
+  let moveX = forwardX * forwardInput + rightX * rightInput;
+  let moveZ = forwardZ * forwardInput + rightZ * rightInput;
+  const rawLen = Math.hypot(moveX, moveZ);
+  const moveLen = Math.min(1, Math.hypot(forwardInput, rightInput));
+  if (rawLen > 1e-4) {
+    moveX = (moveX / rawLen) * moveLen;
+    moveZ = (moveZ / rawLen) * moveLen;
   }
 
   // Sprint / Slide Momentum Trigger (Shift)
@@ -1039,7 +1282,7 @@ function fireWeaponOnHost(p, weapon) {
 
   // Use actual viewmodel rifle muzzle tip for local shots so glowing laser bolts emerge straight from barrel
   let muzzleStart;
-  if (p.id === role && document.pointerLockElement === renderer.domElement) {
+  if (p.id === role && isControlActive()) {
     camera.position.set(p.x, p.y + PLAYER.EYE_HEIGHT, p.z);
     camera.rotation.set(localLook.pitch, localLook.yaw, strafeTilt);
     camera.updateMatrixWorld(true);
@@ -1751,7 +1994,8 @@ function updateCoopReviveAndGameOver(dt) {
 
 function triggerGameOverOnHost() {
   matchPhase = 'gameover';
-  if (document.pointerLockElement) document.exitPointerLock();
+  setTouchOverlayVisible(false);
+  if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
   emitEvent({
     k: 'gameover',
     wave: sim.wave,
@@ -1872,7 +2116,13 @@ function startStoryCampaign() {
   el.promptTitle.textContent = 'STAGE 1: AMBUSH';
   el.promptSubtitle.textContent = 'Click anywhere to lock cursor and engage.';
   el.btnEngage.textContent = 'CLICK TO PLAY';
-  el.pointerOverlay.classList.remove('hidden');
+  if (isTouchDevice) {
+    el.pointerOverlay.classList.add('hidden');
+    el.hud.classList.remove('hidden');
+    setTouchOverlayVisible(true);
+  } else {
+    el.pointerOverlay.classList.remove('hidden');
+  }
 
   initStoryChapter(0);
 }
@@ -1980,6 +2230,11 @@ function retryCurrentStoryChapter() {
   inputSeq.reload = 0;
   prevLocalHp = PLAYER.MAX_HP;
   el.storyEndOverlay.classList.add('hidden');
+  if (isTouchDevice) {
+    el.pointerOverlay.classList.add('hidden');
+    el.hud.classList.remove('hidden');
+    setTouchOverlayVisible(true);
+  }
   initStoryChapter(story.chapterIndex);
 }
 
@@ -2008,7 +2263,8 @@ function completeCurrentStoryChapter() {
 
 function triggerStoryMissionFailed() {
   matchPhase = 'gameover';
-  if (document.pointerLockElement) document.exitPointerLock();
+  setTouchOverlayVisible(false);
+  if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
   audio.playDowned();
   stopRadioComms();
   el.bossHpBox.classList.add('hidden');
@@ -2026,7 +2282,8 @@ function triggerStoryMissionFailed() {
 
 function triggerStoryMissionComplete() {
   matchPhase = 'gameover';
-  if (document.pointerLockElement) document.exitPointerLock();
+  setTouchOverlayVisible(false);
+  if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
   audio.playRevive();
   stopRadioComms();
   el.bossHpBox.classList.add('hidden');
@@ -2191,7 +2448,8 @@ function emitEvent(ev) {
 function handleClientEvent(ev) {
   if (ev.k === 'gameover') {
     matchPhase = 'gameover';
-    if (document.pointerLockElement) document.exitPointerLock();
+    setTouchOverlayVisible(false);
+    if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
     showGameOverModal(
       ev.wave,
       clientState.players.host.name,
@@ -2530,7 +2788,9 @@ function animate(now) {
   if (cameraShake > 0) {
     cameraShake = Math.max(0, cameraShake - dt * 1.4);
   }
-  const targetTilt = pointerLocked ? ((keys.a ? 1 : 0) - (keys.d ? 1 : 0)) * 0.032 : 0;
+  const controlActive = isControlActive();
+  const strafeAxis = isTouchDevice ? -joyVec.x : (keys.a ? 1 : 0) - (keys.d ? 1 : 0);
+  const targetTilt = controlActive ? strafeAxis * 0.032 : 0;
   strafeTilt += (targetTilt - strafeTilt) * Math.min(1, dt * 12);
   if (bannerTimer > 0) {
     bannerTimer -= dt;
@@ -2549,12 +2809,20 @@ function animate(now) {
   }
 
   if (matchPhase === 'playing') {
+    const activeMask = controlActive ? getInputMask() : 0;
+    const activeAx = controlActive && isTouchDevice ? joyVec.x : 0;
+    const activeAy = controlActive && isTouchDevice ? joyVec.y : 0;
+    const activeShoot = controlActive && (isTouchDevice ? touchShooting : mouseDown);
+    const isMovingHoriz = (activeMask & 15) !== 0 || Math.hypot(activeAx, activeAy) > 0.15;
+
     if (gameMode === 'story') {
       const soloInput = {
-        mask: pointerLocked ? getInputMask() : 0,
+        mask: activeMask,
+        ax: activeAx,
+        ay: activeAy,
         yaw: localLook.yaw,
         pitch: localLook.pitch,
-        shooting: pointerLocked && mouseDown,
+        shooting: activeShoot,
         jumpSeq: inputSeq.jump,
         dashSeq: inputSeq.dash,
         reloadSeq: inputSeq.reload,
@@ -2577,7 +2845,7 @@ function animate(now) {
         camera.updateProjectionMatrix();
       }
 
-      const moveSpeed = lp.grounded && (soloInput.mask & 15) ? PLAYER.SPEED : 0;
+      const moveSpeed = lp.grounded && isMovingHoriz ? PLAYER.SPEED : 0;
       const w = WEAPONS[lp.weaponId] || WEAPONS.PULSE_RIFLE;
       const reloadProg = lp.reloading ? 1 - lp.reloadTimer / w.reloadTime : 0;
       viewmodel.update(dt, moveSpeed, lp.grounded, lp.reloading, reloadProg, w.color, false);
@@ -2588,10 +2856,12 @@ function animate(now) {
     } else if (role === 'host') {
       // 1. Update Host & Client players
       const hostInput = {
-        mask: pointerLocked ? getInputMask() : 0,
+        mask: activeMask,
+        ax: activeAx,
+        ay: activeAy,
         yaw: localLook.yaw,
         pitch: localLook.pitch,
-        shooting: pointerLocked && mouseDown,
+        shooting: activeShoot,
         jumpSeq: inputSeq.jump,
         dashSeq: inputSeq.dash,
         reloadSeq: inputSeq.reload,
@@ -2630,7 +2900,7 @@ function animate(now) {
         camera.updateProjectionMatrix();
       }
 
-      const moveSpeed = lp.grounded && (hostInput.mask & 15) ? PLAYER.SPEED : 0;
+      const moveSpeed = lp.grounded && isMovingHoriz ? PLAYER.SPEED : 0;
       const w = WEAPONS[lp.weaponId] || WEAPONS.PULSE_RIFLE;
       const reloadProg = lp.reloading ? 1 - lp.reloadTimer / w.reloadTime : 0;
       viewmodel.update(dt, moveSpeed, lp.grounded, lp.reloading, reloadProg, w.color, lp.downed);
@@ -2652,7 +2922,7 @@ function animate(now) {
       updateHUD(lp, ally, sim.wave, sim.enemies.size + sim.spawnQueue.length);
     } else {
       // CLIENT MODE: Stream inputs & interpolate authoritative snapshot
-      const shootingNow = pointerLocked && mouseDown;
+      const shootingNow = activeShoot;
       const edgeChanged =
         inputSeq.jump !== prevJumpSeq ||
         inputSeq.dash !== prevDashSeq ||
@@ -2669,7 +2939,9 @@ function animate(now) {
 
         net.send({
           type: 'input',
-          m: pointerLocked ? getInputMask() : 0,
+          m: activeMask,
+          ax: +activeAx.toFixed(2),
+          ay: +activeAy.toFixed(2),
           y: +localLook.yaw.toFixed(3),
           p: +localLook.pitch.toFixed(3),
           s: shootingNow ? 1 : 0,
@@ -2710,7 +2982,7 @@ function animate(now) {
       camera.position.set(clientPredictedPos.x, clientPredictedPos.y + eyeY, clientPredictedPos.z);
       camera.rotation.set(localLook.pitch, localLook.yaw, strafeTilt);
 
-      const moveSpeed = pointerLocked && getInputMask() ? PLAYER.SPEED : 0;
+      const moveSpeed = isMovingHoriz ? PLAYER.SPEED : 0;
       if (lp.reloading) {
         clientReloadElapsed = Math.min(lw.reloadTime, clientReloadElapsed + dt);
       } else {
