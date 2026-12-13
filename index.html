@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROTOCOL: ZERO — 3D Co-Op Arena Shooter</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Tactical Lobby Overlay -->
+  <div id="lobby-overlay" class="overlay active">
+    <div class="lobby-card">
+      <div class="brand-header">
+        <span class="badge">CO-OP ARENA PROTOCOL</span>
+        <h1>PROTOCOL: <span class="accent-cyan">ZERO</span></h1>
+        <p class="subtitle">2-Player WebRTC First-Person Survival</p>
+      </div>
+
+      <div class="form-group">
+        <label for="player-name">CALLSIGN</label>
+        <input id="player-name" type="text" maxlength="14" value="VANGUARD" placeholder="Enter Callsign" autocomplete="off" />
+      </div>
+
+      <div class="story-launch-panel">
+        <div class="story-launch-info">
+          <span class="story-tag">4-CHAPTER CAMPAIGN</span>
+          <h2>SINGLE PLAYER: STORY MODE</h2>
+          <p class="panel-desc">Deploy solo into Hangar Zero. Breach, override Grid Lock, survive Reactor Overload, and defeat Warden Prime.</p>
+        </div>
+        <button id="btn-story" class="btn btn-story">SINGLE PLAYER: STORY MODE</button>
+      </div>
+
+      <div class="lobby-actions">
+        <div class="action-panel">
+          <h2>HOST MISSION</h2>
+          <p class="panel-desc">Create an arena instance and share your 4-character code.</p>
+          <button id="btn-host" class="btn btn-primary">HOST GAME</button>
+
+          <div id="host-room-box" class="room-box hidden">
+            <span class="room-label">ROOM CODE</span>
+            <div class="room-code-row">
+              <span id="room-code-display" class="room-code">----</span>
+              <button id="btn-copy-code" class="btn btn-small" type="button">COPY</button>
+            </div>
+            <div id="host-status" class="status-text pulse">Waiting for teammate...</div>
+          </div>
+        </div>
+
+        <div class="divider"><span>OR</span></div>
+
+        <div class="action-panel">
+          <h2>JOIN MISSION</h2>
+          <p class="panel-desc">Enter your teammate's 4-character room code to deploy.</p>
+          <div class="join-row">
+            <input id="join-code-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
+            <button id="btn-join" class="btn btn-orange">JOIN GAME</button>
+          </div>
+          <div id="join-status" class="status-text"></div>
+        </div>
+      </div>
+
+      <div id="lobby-error" class="error-banner hidden"></div>
+
+      <div class="controls-legend">
+        <span><b>WASD</b> Move</span>
+        <span><b>SPACE</b> Jump</span>
+        <span><b>SHIFT</b> Dash</span>
+        <span><b>LMB</b> Shoot</span>
+        <span><b>R</b> Reload</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Click to Play / Paused Pointer Lock Prompt -->
+  <div id="pointer-overlay" class="overlay hidden">
+    <div class="prompt-card">
+      <div class="badge" id="role-badge">CONNECTED</div>
+      <h2 id="prompt-title">SYSTEMS ONLINE</h2>
+      <p id="prompt-subtitle">Click anywhere to lock cursor and engage.</p>
+      <button id="btn-engage" class="btn btn-primary" type="button">CLICK TO PLAY</button>
+      <div class="controls-legend compact">
+        <span><b>WASD</b> Move</span>
+        <span><b>SPACE</b> Jump</span>
+        <span><b>SHIFT</b> Slide/Dash</span>
+        <span><b>LMB</b> Fire</span>
+        <span><b>R</b> Reload</span>
+        <span><b>ESC</b> Pause</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div id="damage-vignette"></div>
+
+    <!-- Top Match Status -->
+    <div class="hud-top">
+      <div class="hud-chip">
+        <span id="hud-wave-label" class="chip-label">WAVE</span>
+        <span id="hud-wave" class="chip-value accent-cyan">1</span>
+      </div>
+      <div class="hud-chip">
+        <span id="hud-enemies-label" class="chip-label">HOSTILES</span>
+        <span id="hud-enemies" class="chip-value">0</span>
+      </div>
+      <div class="hud-chip">
+        <span class="chip-label">KILLS</span>
+        <span id="hud-kills" class="chip-value">0</span>
+      </div>
+    </div>
+
+    <!-- Story Objective & Boss Health Bar -->
+    <div id="story-objective-bar" class="story-objective hidden">
+      <span id="story-chapter-title" class="obj-chapter">CH 1 // BREACH</span>
+      <span id="story-objective-text" class="obj-text">Eliminate 12 Hover-Stalkers</span>
+    </div>
+
+    <div id="boss-hp-box" class="boss-hp-box hidden">
+      <div class="boss-hp-header">
+        <span class="boss-name">WARDEN PRIME</span>
+        <span id="boss-hp-text" class="boss-hp-val">1200 / 1200</span>
+      </div>
+      <div class="bar-track boss-track">
+        <div id="boss-hp-fill" class="bar-fill fill-red" style="width: 100%"></div>
+      </div>
+    </div>
+
+    <!-- Radio Comms Banner -->
+    <div id="comms-banner" class="comms-banner hidden">
+      <span class="comms-prefix">COMMS //</span>
+      <span id="comms-text"></span>
+    </div>
+
+    <!-- Center Announcements & Crosshair -->
+    <div id="hud-banner" class="hud-banner hidden">WAVE 1 INCOMING</div>
+
+    <div id="crosshair">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bottom"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div class="ch-dot"></div>
+      <div id="hit-marker">
+        <span class="hm-tick hm-1"></span>
+        <span class="hm-tick hm-2"></span>
+        <span class="hm-tick hm-3"></span>
+        <span class="hm-tick hm-4"></span>
+      </div>
+    </div>
+
+    <!-- Downed / Revive Center Indicators -->
+    <div id="downed-alert" class="center-alert hidden">
+      <div class="alert-title">CRITICAL FAILURE — DOWNED</div>
+      <div class="alert-sub">Stay alive until teammate reaches your beacon: <span id="downed-timer">15.0s</span></div>
+    </div>
+
+    <div id="revive-progress-box" class="revive-box hidden">
+      <div id="revive-label" class="revive-label">REVIVING TEAMMATE...</div>
+      <div class="bar-track revive-track">
+        <div id="revive-bar-fill" class="bar-fill fill-cyan" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- Teammate Status (Top-Left) -->
+    <div id="teammate-panel" class="teammate-panel">
+      <div class="tm-header">
+        <span id="tm-dot" class="tm-dot"></span>
+        <span id="tm-name" class="tm-name">TEAMMATE</span>
+        <span id="tm-state-tag" class="tm-tag hidden">DOWNED</span>
+      </div>
+      <div class="bar-track tm-track">
+        <div id="tm-hp-fill" class="bar-fill fill-orange" style="width: 100%"></div>
+      </div>
+      <div class="tm-meta">
+        <span id="tm-hp-text">100 HP</span>
+        <span id="tm-kills-text">0 KILLS</span>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Player Vitals -->
+    <div class="hud-bottom-left">
+      <div class="vital-row">
+        <div class="vital-label-row">
+          <span>INTEGRITY</span>
+          <span id="hud-hp-text">100 / 100</span>
+        </div>
+        <div class="bar-track hp-track">
+          <div id="hud-hp-fill" class="bar-fill fill-green" style="width: 100%"></div>
+        </div>
+      </div>
+      <div class="vital-row">
+        <div class="vital-label-row">
+          <span>THRUSTER DASH</span>
+          <span id="hud-dash-text">READY</span>
+        </div>
+        <div class="bar-track dash-track">
+          <div id="hud-dash-fill" class="bar-fill fill-cyan" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Weapon & Ammo -->
+    <div class="hud-bottom-right">
+      <div id="hud-weapon-name" class="weapon-name">PULSE RIFLE</div>
+      <div id="hud-weapon-timer" class="weapon-timer hidden">20.0s</div>
+      <div class="ammo-readout">
+        <span id="hud-ammo" class="ammo-current">24</span>
+        <span class="ammo-sep">/</span>
+        <span id="hud-mag" class="ammo-max">24</span>
+      </div>
+      <div id="hud-reload-status" class="reload-status hidden">RELOADING...</div>
+    </div>
+
+    <!-- Disconnect / Notice Toast -->
+    <div id="hud-disconnect" class="disconnect-banner hidden">
+      <span id="hud-disconnect-msg">Teammate disconnected.</span>
+      <button id="btn-back-lobby" class="btn btn-small" type="button">RETURN TO LOBBY</button>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="gameover-card">
+      <div class="badge badge-red">SQUAD ELIMINATED</div>
+      <h2>MISSION TERMINATED</h2>
+      <div class="stat-highlight">
+        <span>WAVE REACHED</span>
+        <strong id="go-wave">1</strong>
+      </div>
+      <div class="go-scoreboard">
+        <div class="go-player">
+          <span id="go-p1-name" class="go-name accent-cyan">HOST</span>
+          <span id="go-p1-kills" class="go-kills">0 KILLS</span>
+        </div>
+        <div class="go-player">
+          <span id="go-p2-name" class="go-name accent-orange">CLIENT</span>
+          <span id="go-p2-kills" class="go-kills">0 KILLS</span>
+        </div>
+      </div>
+      <button id="btn-play-again" class="btn btn-primary">PLAY AGAIN</button>
+      <div id="go-wait-msg" class="status-text hidden">Waiting for Host to restart mission...</div>
+    </div>
+  </div>
+
+  <!-- Story Mode End Modal (Mission Failed / Mission Complete) -->
+  <div id="story-end-overlay" class="overlay hidden">
+    <div class="gameover-card">
+      <div id="story-end-badge" class="badge badge-red">SIGNAL LOST</div>
+      <h2 id="story-end-title">MISSION FAILED</h2>
+      <p id="story-end-sub" class="panel-desc story-end-sub">Chapter 1: BREACH</p>
+      <div id="story-stats-grid" class="go-scoreboard hidden">
+        <div class="go-player">
+          <span class="go-name accent-cyan">TOTAL TIME</span>
+          <span id="story-total-time" class="go-kills">00:00</span>
+        </div>
+        <div class="go-player">
+          <span class="go-name accent-orange">TOTAL KILLS</span>
+          <span id="story-total-kills" class="go-kills">0</span>
+        </div>
+      </div>
+      <div class="story-end-actions">
+        <button id="btn-retry-chapter" class="btn btn-primary">RETRY CHAPTER</button>
+        <button id="btn-story-menu" class="btn btn-small">RETURN TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
