@@ -23,6 +23,7 @@ export class NetworkManager {
     this._hostRetries = 0;
     this._destroyed = false;
     this._connectTimer = null;
+    this._heartbeatTimer = null;
   }
 
   hostGame(playerName, difficulty = 'VETERAN', skinId = 'STANDARD_ISSUE', boosters = null) {
@@ -142,11 +143,20 @@ export class NetworkManager {
       };
       if (this.isHost) hello.difficulty = this.hostDifficulty;
       conn.send(hello);
+      clearInterval(this._heartbeatTimer);
+      this._heartbeatTimer = setInterval(() => {
+        if (!this._destroyed && this.connected && this.conn && this.conn.open) {
+          try {
+            this.conn.send({ type: 'ping' });
+          } catch {}
+        }
+      }, 2000);
       this.callbacks.onConnected?.(this.isHost);
     });
 
     conn.on('data', (msg) => {
       if (this._destroyed || !msg || typeof msg !== 'object') return;
+      if (msg.type === 'ping') return;
       if (msg.type === 'room_full') {
         this._emitError('Room is already full (2/2 players).');
         this.destroy();
@@ -160,6 +170,8 @@ export class NetworkManager {
       const wasConnected = this.connected;
       this.connected = false;
       clearTimeout(this._connectTimer);
+      clearInterval(this._heartbeatTimer);
+      this._heartbeatTimer = null;
       if (wasConnected) {
         this.callbacks.onDisconnected?.('Teammate disconnected.');
       } else {
@@ -207,6 +219,8 @@ export class NetworkManager {
     this._destroyed = true;
     this.connected = false;
     clearTimeout(this._connectTimer);
+    clearInterval(this._heartbeatTimer);
+    this._heartbeatTimer = null;
     if (this.conn) {
       try { this.conn.close(); } catch {}
       this.conn = null;

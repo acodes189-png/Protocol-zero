@@ -94,6 +94,10 @@ const el = {
   promptTitle: document.getElementById('prompt-title'),
   promptSubtitle: document.getElementById('prompt-subtitle'),
   btnEngage: document.getElementById('btn-engage'),
+  btnMusicPause: document.getElementById('btn-music-pause'),
+  btnPauseRestart: document.getElementById('btn-pause-restart'),
+  btnPauseQuit: document.getElementById('btn-pause-quit'),
+  btnPauseHud: document.getElementById('btn-pause-hud'),
 
   hud: document.getElementById('hud'),
   damageVignette: document.getElementById('damage-vignette'),
@@ -308,7 +312,7 @@ const fireTouchIds = new Set();
 let touchShooting = false;
 
 function isControlActive() {
-  return matchPhase === 'playing' && (isTouchDevice || document.pointerLockElement === renderer.domElement);
+  return matchPhase === 'playing' && !isPaused && (isTouchDevice || document.pointerLockElement === renderer.domElement);
 }
 
 function resetTouchInputs() {
@@ -347,6 +351,7 @@ let remoteSkinId = 'STANDARD_ISSUE';
 let localMatchBoosters = null;
 let remoteMatchBoosters = null;
 let matchPhase = 'lobby'; // 'lobby' | 'roulette' | 'playing' | 'gameover'
+let isPaused = false;
 let selectedMapChoice = 'RANDOM'; // 'RANDOM' | mapId
 let activeMapId = 'HANGAR_ZERO';
 let lobbyParallaxX = 0;
@@ -389,11 +394,61 @@ function setLobbyDifficulty(diffId) {
 function updateMusicToggleUI() {
   const enabled = audio.isMusicEnabled();
   const label = enabled ? 'MUSIC: ON' : 'MUSIC: OFF';
-  for (const btn of [el.btnMusicLobby, el.btnMusicHud]) {
+  for (const btn of [el.btnMusicLobby, el.btnMusicHud, el.btnMusicPause]) {
     if (!btn) continue;
     btn.textContent = label;
     btn.classList.toggle('muted', !enabled);
   }
+}
+
+function configurePauseOverlayUI(initialDeploy = false) {
+  updateMusicToggleUI();
+  if (gameMode === 'coop') {
+    el.roleBadge.textContent = 'TACTICAL MENU — CO-OP LIVE';
+    el.roleBadge.className = 'badge badge-amber';
+    el.promptTitle.textContent = initialDeploy ? 'DEPLOY TO ARENA' : 'TACTICAL MENU';
+    el.promptSubtitle.textContent = initialDeploy
+      ? 'Click RESUME to lock cursor and deploy. Match is live!'
+      : 'Co-Op match & PeerJS sync remain live in the background.';
+    el.btnEngage.textContent = initialDeploy ? 'CLICK TO PLAY' : 'RESUME MATCH';
+    el.btnPauseRestart?.classList.toggle('hidden', role !== 'host');
+  } else {
+    el.roleBadge.textContent = initialDeploy ? 'SOLO CAMPAIGN // STORY MODE' : 'SOLO CAMPAIGN // PAUSED';
+    el.roleBadge.className = 'badge';
+    el.promptTitle.textContent = initialDeploy ? 'STAGE 1: AMBUSH' : 'PAUSED';
+    el.promptSubtitle.textContent = initialDeploy
+      ? 'Click RESUME to lock cursor and engage.'
+      : 'Simulation frozen — Press RESUME or click canvas to continue.';
+    el.btnEngage.textContent = initialDeploy ? 'CLICK TO PLAY' : 'RESUME';
+    el.btnPauseRestart?.classList.remove('hidden');
+  }
+}
+
+function pauseMatch(initialDeploy = false) {
+  if (matchPhase !== 'playing') return;
+  isPaused = true;
+  keys.w = keys.s = keys.a = keys.d = false;
+  mouseDown = false;
+  resetTouchInputs();
+  if (isTouchDevice) setTouchOverlayVisible(false);
+  configurePauseOverlayUI(initialDeploy);
+  el.pointerOverlay.classList.remove('hidden');
+  syncMusicState();
+}
+
+function resumeMatch() {
+  if (matchPhase !== 'playing') return;
+  audio.unlock();
+  isPaused = false;
+  lastFrameTime = performance.now();
+  el.pointerOverlay.classList.add('hidden');
+  el.hud.classList.remove('hidden');
+  if (isTouchDevice) {
+    setTouchOverlayVisible(true);
+  } else if (document.pointerLockElement !== renderer.domElement) {
+    renderer.domElement.requestPointerLock?.();
+  }
+  syncMusicState();
 }
 
 function handleMusicToggle(e) {
@@ -413,7 +468,7 @@ function syncMusicState(localP = null) {
     audio.setMusicContext('ended', false);
     return;
   }
-  const combatActive = isControlActive();
+  const combatActive = !isPaused && isControlActive();
   if (!combatActive) {
     audio.setMusicContext('paused', false);
     return;
@@ -874,14 +929,16 @@ function updateMapRoulette(dt) {
 
     const mapName = (ARENA_MAPS[activeMapId] || ARENA_MAPS.HANGAR_ZERO).name;
     if (isTouchDevice) {
+      isPaused = false;
+      lastFrameTime = performance.now();
       el.pointerOverlay.classList.add('hidden');
       el.hud.classList.remove('hidden');
       setTouchOverlayVisible(true);
+      syncMusicState();
     } else {
-      el.pointerOverlay.classList.remove('hidden');
+      el.hud.classList.remove('hidden');
+      pauseMatch(true);
       el.promptTitle.textContent = roulette.isReset ? `SECTOR LOCKED: ${mapName}` : `DEPLOY: ${mapName}`;
-      el.promptSubtitle.textContent = 'Click below to lock cursor and engage.';
-      el.btnEngage.textContent = 'CLICK TO PLAY';
     }
   }
 }
@@ -1235,6 +1292,8 @@ function resetMatchState() {
   }
 
   matchPhase = 'playing';
+  isPaused = false;
+  lastFrameTime = performance.now();
   el.gameoverOverlay.classList.add('hidden');
   el.hudDisconnect.classList.add('hidden');
   if (isTouchDevice) {
@@ -1464,6 +1523,19 @@ el.drawerBackdrop?.addEventListener('click', closeDrawers);
 
 el.btnMusicLobby?.addEventListener('click', handleMusicToggle);
 el.btnMusicHud?.addEventListener('click', handleMusicToggle);
+el.btnMusicPause?.addEventListener('click', handleMusicToggle);
+
+el.btnPauseHud?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  audio.unlock();
+  if (matchPhase !== 'playing') return;
+  if (isPaused) {
+    resumeMatch();
+  } else {
+    if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
+    pauseMatch(false);
+  }
+});
 
 for (const btn of [el.btnDiffRecruit, el.btnDiffVeteran, el.btnDiffNightmare]) {
   btn?.addEventListener('click', () => {
@@ -1526,13 +1598,42 @@ el.joinCodeInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') el.btnLobbyPlay?.click();
 });
 
-function requestPlayLock() {
-  audio.unlock();
-  if (matchPhase !== 'playing' || isTouchDevice) return;
-  renderer.domElement.requestPointerLock?.();
-}
+el.btnEngage.addEventListener('click', (e) => {
+  e.stopPropagation();
+  resumeMatch();
+});
 
-el.pointerOverlay.addEventListener('click', requestPlayLock);
+el.btnPauseRestart?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  audio.unlock();
+  if (matchPhase !== 'playing') return;
+  if (gameMode === 'story') {
+    isPaused = false;
+    lastFrameTime = performance.now();
+    retryCurrentStoryChapter();
+    el.pointerOverlay.classList.add('hidden');
+    el.hud.classList.remove('hidden');
+    if (isTouchDevice) {
+      setTouchOverlayVisible(true);
+    } else {
+      renderer.domElement.requestPointerLock?.();
+    }
+    syncMusicState();
+  } else if (role === 'host') {
+    isPaused = false;
+    const nextMap =
+      selectedMapChoice === 'RANDOM'
+        ? ARENA_MAP_ORDER[Math.floor(Math.random() * ARENA_MAP_ORDER.length)]
+        : selectedMapChoice;
+    net.send({ type: 'match_start', mapId: nextMap, difficulty: activeDifficulty, isReset: true });
+    startMapRoulette(nextMap, true);
+  }
+});
+
+el.btnPauseQuit?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  returnToMainMenu();
+});
 
 el.btnPlayAgain.addEventListener('click', () => {
   if (role !== 'host') return;
@@ -1569,6 +1670,8 @@ function returnToMainMenu() {
   }
 
   matchPhase = 'lobby';
+  isPaused = false;
+  lastFrameTime = performance.now();
   el.hud.classList.add('hidden');
   el.pointerOverlay.classList.add('hidden');
   el.gameoverOverlay.classList.add('hidden');
@@ -1605,8 +1708,7 @@ el.btnRetryChapter.addEventListener('click', () => {
 renderer.domElement.addEventListener('click', () => {
   if (isTouchDevice) return;
   if (matchPhase === 'playing' && document.pointerLockElement !== renderer.domElement) {
-    audio.unlock();
-    renderer.domElement.requestPointerLock?.();
+    resumeMatch();
   }
 });
 
@@ -1616,15 +1718,12 @@ document.addEventListener('pointerlockchange', () => {
   if (matchPhase === 'playing') {
     if (pointerLocked) {
       document.activeElement?.blur?.();
+      isPaused = false;
+      lastFrameTime = performance.now();
       el.pointerOverlay.classList.add('hidden');
       el.hud.classList.remove('hidden');
     } else {
-      keys.w = keys.s = keys.a = keys.d = false;
-      mouseDown = false;
-      el.promptTitle.textContent = 'PAUSED';
-      el.promptSubtitle.textContent = 'Paused — Click to Resume';
-      el.btnEngage.textContent = 'CLICK TO RESUME';
-      el.pointerOverlay.classList.remove('hidden');
+      pauseMatch(false);
     }
   }
   syncMusicState();
@@ -1634,17 +1733,20 @@ window.addEventListener('blur', () => {
   keys.w = keys.s = keys.a = keys.d = false;
   mouseDown = false;
   resetTouchInputs();
+  if (matchPhase === 'playing' && !isPaused) {
+    pauseMatch(false);
+  }
 });
 
 window.addEventListener('mousemove', (e) => {
-  if (isTouchDevice || document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
+  if (isTouchDevice || isPaused || document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
   const sens = 0.0022;
   localLook.yaw -= e.movementX * sens;
   localLook.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, localLook.pitch - e.movementY * sens));
 });
 
 window.addEventListener('mousedown', (e) => {
-  if (isTouchDevice || e.button !== 0 || document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
+  if (isTouchDevice || isPaused || e.button !== 0 || document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
   audio.unlock();
   mouseDown = true;
 });
@@ -1654,7 +1756,20 @@ window.addEventListener('mouseup', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (isTouchDevice || matchPhase !== 'playing' || document.pointerLockElement !== renderer.domElement) return;
+  if (e.code === 'Escape' && matchPhase === 'lobby') {
+    closeDrawers();
+    return;
+  }
+  if ((e.code === 'KeyP' || e.code === 'Escape') && matchPhase === 'playing' && !e.repeat) {
+    if (isPaused) {
+      resumeMatch();
+      return;
+    } else if (!isTouchDevice && document.pointerLockElement !== renderer.domElement) {
+      pauseMatch(false);
+      return;
+    }
+  }
+  if (isTouchDevice || isPaused || matchPhase !== 'playing' || document.pointerLockElement !== renderer.domElement) return;
   if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
   switch (e.code) {
@@ -2917,6 +3032,7 @@ function updateCoopReviveAndGameOver(dt) {
 
 function triggerGameOverOnHost() {
   matchPhase = 'gameover';
+  isPaused = false;
   syncMusicState();
   setTouchOverlayVisible(false);
   if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
@@ -3049,11 +3165,14 @@ function startStoryCampaign() {
   el.promptSubtitle.textContent = 'Click anywhere to lock cursor and engage.';
   el.btnEngage.textContent = 'CLICK TO PLAY';
   if (isTouchDevice) {
+    isPaused = false;
+    lastFrameTime = performance.now();
     el.pointerOverlay.classList.add('hidden');
     el.hud.classList.remove('hidden');
     setTouchOverlayVisible(true);
   } else {
-    el.pointerOverlay.classList.remove('hidden');
+    el.hud.classList.remove('hidden');
+    pauseMatch(true);
   }
 
   initStoryChapter(0);
@@ -3154,6 +3273,8 @@ function initStoryChapter(index) {
 }
 
 function retryCurrentStoryChapter() {
+  isPaused = false;
+  lastFrameTime = performance.now();
   sim.players.host = createPlayerState('host', localName, 0, 19);
   localLook.yaw = 0;
   localLook.pitch = 0;
@@ -3202,6 +3323,7 @@ function completeCurrentStoryChapter() {
 
 function triggerStoryMissionFailed() {
   matchPhase = 'gameover';
+  isPaused = false;
   syncMusicState();
   setTouchOverlayVisible(false);
   if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
@@ -3223,6 +3345,7 @@ function triggerStoryMissionFailed() {
 
 function triggerStoryMissionComplete() {
   matchPhase = 'gameover';
+  isPaused = false;
   syncMusicState();
   setTouchOverlayVisible(false);
   if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
@@ -3397,6 +3520,7 @@ function handleClientEvent(ev) {
       activeDifficulty = ev.df;
     }
     matchPhase = 'gameover';
+    isPaused = false;
     syncMusicState();
     setTouchOverlayVisible(false);
     if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
@@ -3736,7 +3860,7 @@ function updateHUD(localP, allyP, wave, enemiesRemaining) {
 }
 
 // ---------- Main Loop (60 FPS Sim / 30 Hz Snapshot) ----------
-let lastTime = performance.now();
+let lastFrameTime = performance.now();
 let snapshotAccum = 0;
 let inputAccum = 0;
 let prevJumpSeq = 0;
@@ -3746,10 +3870,18 @@ let prevShooting = false;
 
 function animate(now) {
   requestAnimationFrame(animate);
-  const rawDt = (now - lastTime) / 1000;
-  lastTime = now;
+  const rawDt = (now - lastFrameTime) / 1000;
+  lastFrameTime = now;
   const dt = Math.min(NETWORK.MAX_SIM_DT, Math.max(0.001, rawDt));
   const timeSec = now * 0.001;
+
+  // True Simulation Freeze when paused in Single-Player: halt all sim, AI, projectiles & timers while rendering frozen frame
+  if (matchPhase === 'playing' && isPaused && gameMode === 'story') {
+    viewmodel.root.visible = true;
+    syncMusicState();
+    renderer.render(scene, camera);
+    return;
+  }
 
   // UI Timers & Arena Dust Motes
   arena.updateAtmosphere(dt);

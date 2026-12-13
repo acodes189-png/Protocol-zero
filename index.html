@@ -190,13 +190,18 @@
     </div>
   </div>
 
-  <!-- Click to Play / Paused Pointer Lock Prompt -->
+  <!-- Click to Play / Pause / Co-Op Tactical Menu Prompt -->
   <div id="pointer-overlay" class="overlay hidden">
     <div class="prompt-card">
       <div class="badge" id="role-badge">CONNECTED</div>
       <h2 id="prompt-title">SYSTEMS ONLINE</h2>
-      <p id="prompt-subtitle">Click anywhere to lock cursor and engage.</p>
-      <button id="btn-engage" class="btn btn-primary" type="button">CLICK TO PLAY</button>
+      <p id="prompt-subtitle">Click below to lock cursor and engage.</p>
+      <div class="pause-actions">
+        <button id="btn-engage" class="btn btn-primary" type="button">RESUME</button>
+        <button id="btn-music-pause" class="btn btn-small" type="button">MUSIC: ON</button>
+        <button id="btn-pause-restart" class="btn btn-small" type="button">RESTART</button>
+        <button id="btn-pause-quit" class="btn btn-danger" type="button">QUIT TO LOBBY</button>
+      </div>
       <div class="controls-legend compact">
         <span><b>WASD</b> Move</span>
         <span><b>SPACE</b> Jump</span>
@@ -232,7 +237,10 @@
       </div>
     </div>
 
-    <button id="btn-music-hud" class="btn-music-toggle btn-music-hud" type="button">MUSIC: ON</button>
+    <div class="hud-top-actions">
+      <button id="btn-pause-hud" class="btn-pause-hud" type="button" aria-label="Pause Game">||</button>
+      <button id="btn-music-hud" class="btn-music-toggle btn-music-hud" type="button">MUSIC: ON</button>
+    </div>
 
     <!-- Story Objective & Boss Health Bar -->
     <div id="story-objective-bar" class="story-objective hidden">

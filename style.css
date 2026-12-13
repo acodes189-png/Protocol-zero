@@ -1491,11 +1491,65 @@ input[type="text"]:focus {
   right: 14px;
 }
 
-#btn-music-hud {
+.hud-top-actions {
   position: fixed;
   top: 14px;
   right: 14px;
   z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.hud-top-actions,
+.hud-top-actions * {
+  pointer-events: auto;
+}
+
+.btn-pause-hud {
+  background: var(--panel-hud);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.btn-pause-hud:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.btn-danger {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid var(--red);
+  color: var(--red);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--red);
+  color: #ffffff;
+}
+
+.badge-amber {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+#btn-music-hud {
   pointer-events: auto;
 }
 
@@ -2267,9 +2321,13 @@ body.touch-device .teammate-panel {
     top: 8px;
     gap: 6px;
   }
-  #btn-music-hud {
+  .hud-top-actions {
     top: 8px;
     right: 8px;
+    gap: 4px;
+  }
+  .btn-pause-hud,
+  #btn-music-hud {
     padding: 4px 7px;
     font-size: 9px;
   }
