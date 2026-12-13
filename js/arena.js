@@ -19,49 +19,187 @@ export const STORY_BARREL_SPOTS = [
   { x: 11.0, y: 0, z: -5.0, stage1Center: false },
 ];
 
-function createGridTexture() {
+function configureTex(canvas, repeatX, repeatY, nearest = false) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  if (nearest) {
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+  } else {
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+  }
+  return tex;
+}
+
+function createConcreteFloorTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // Industrial concrete slab base
+  ctx.fillStyle = '#181c23';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle concrete aggregate noise
+  for (let i = 0; i < 1600; i++) {
+    const x = (i * 73) % 512;
+    const y = (i * 197) % 512;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.08)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  // Tile sub-seams (2x2 slabs per tile)
+  ctx.strokeStyle = '#0e1116';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(0, 0, 512, 512);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(256, 0);
+  ctx.lineTo(256, 512);
+  ctx.moveTo(0, 256);
+  ctx.lineTo(512, 256);
+  ctx.stroke();
+
+  // Subtle highlight bevel along seam
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.05)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(3, 3, 506, 506);
+
+  // Faint directional floor chevron / stencil marking
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.07)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(100, 145);
+  ctx.lineTo(128, 118);
+  ctx.lineTo(156, 145);
+  ctx.moveTo(356, 401);
+  ctx.lineTo(384, 374);
+  ctx.lineTo(412, 401);
+  ctx.stroke();
+
+  // Corner anchor bolts
+  ctx.fillStyle = '#2b3340';
+  for (const bx of [14, 240, 270, 494]) {
+    for (const by of [14, 240, 270, 494]) {
+      ctx.fillRect(bx, by, 5, 5);
+    }
+  }
+
+  return configureTex(canvas, 15, 15);
+}
+
+function createHazardTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#14171d';
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.fillStyle = '#d99616';
+  for (let i = -128; i < 256; i += 32) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 16, 0);
+    ctx.lineTo(i - 48, 128);
+    ctx.lineTo(i - 64, 128);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  return configureTex(canvas, 8, 1);
+}
+
+function createRibbedWallTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
 
-  // Dark metallic floor panel
-  ctx.fillStyle = '#0c131f';
+  ctx.fillStyle = '#1c222b';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle inner panel square
-  ctx.fillStyle = '#101a2a';
-  ctx.fillRect(10, 10, 236, 236);
-
-  // Secondary sub-grid
-  ctx.strokeStyle = 'rgba(42, 82, 122, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(128, 0);
-  ctx.lineTo(128, 256);
-  ctx.moveTo(0, 128);
-  ctx.lineTo(256, 128);
-  ctx.stroke();
-
-  // Primary bright grid border
-  ctx.strokeStyle = 'rgba(0, 220, 255, 0.32)';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(0, 0, 256, 256);
-
-  // Corner rivets
-  ctx.fillStyle = 'rgba(0, 240, 255, 0.4)';
-  const pts = [16, 236];
-  for (const x of pts) {
-    for (const y of pts) {
-      ctx.fillRect(x, y, 4, 4);
-    }
+  // Vertical ribbed steel panels
+  for (let x = 0; x < 256; x += 32) {
+    ctx.fillStyle = '#14181f';
+    ctx.fillRect(x, 0, 6, 256);
+    ctx.fillStyle = '#252d39';
+    ctx.fillRect(x + 6, 0, 4, 256);
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(30, 30);
-  return tex;
+  // Horizontal structural seam + rivets
+  ctx.fillStyle = '#10141a';
+  ctx.fillRect(0, 124, 256, 8);
+  ctx.fillStyle = '#2e3746';
+  for (let x = 14; x < 256; x += 32) {
+    ctx.fillRect(x, 114, 4, 4);
+    ctx.fillRect(x, 138, 4, 4);
+  }
+
+  return configureTex(canvas, 12, 2);
+}
+
+function createConcreteBarricadeTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#282f3a';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 800; i++) {
+    const x = (i * 53) % 256;
+    const y = (i * 131) % 256;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.1)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  // Top reinforced bevel & caution stencil bar
+  ctx.fillStyle = '#1b2028';
+  ctx.fillRect(0, 0, 256, 24);
+  ctx.fillRect(0, 232, 256, 24);
+  ctx.fillStyle = '#d99616';
+  ctx.fillRect(0, 36, 256, 12);
+
+  return configureTex(canvas, 1, 1);
+}
+
+function createContainerTexture(baseHex, stripeHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Corrugated steel vertical ribs
+  for (let x = 0; x < 256; x += 16) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.fillRect(x, 16, 6, 224);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.fillRect(x + 6, 16, 3, 224);
+  }
+
+  // Top & bottom frame rails
+  ctx.fillStyle = 'rgba(10, 13, 18, 0.6)';
+  ctx.fillRect(0, 0, 256, 18);
+  ctx.fillRect(0, 238, 256, 18);
+
+  // Painted stencil identification stripe
+  ctx.fillStyle = stripeHex;
+  ctx.fillRect(0, 108, 256, 22);
+  ctx.fillStyle = 'rgba(11, 14, 19, 0.55)';
+  ctx.fillRect(24, 114, 48, 10);
+  ctx.fillRect(180, 114, 48, 10);
+
+  return configureTex(canvas, 1, 1);
 }
 
 function createRampGeometry(minX, maxX, minZ, maxZ, yMinX, yMaxX) {
@@ -135,19 +273,20 @@ export class Arena {
   }
 
   _buildLights() {
-    this.scene.background = new THREE.Color(0x060a12);
-    this.scene.fog = new THREE.Fog(0x060a12, 28, 72);
+    this.scene.background = new THREE.Color(0x0b0e13);
+    this.scene.fog = new THREE.FogExp2(0x0b0e13, 0.014);
 
-    const hemi = new THREE.HemisphereLight(0x88ccff, 0x162033, 0.95);
-    this.scene.add(hemi);
+    // Three-point lighting: cool overhead key, warm rim, subtle hemisphere fill
+    const keyLight = new THREE.DirectionalLight(0xdbeafe, 1.05);
+    keyLight.position.set(16, 30, 12);
+    this.scene.add(keyLight);
 
-    const dir = new THREE.DirectionalLight(0xd8f0ff, 0.85);
-    dir.position.set(18, 32, 14);
-    this.scene.add(dir);
+    const rimLight = new THREE.DirectionalLight(0xffb36b, 0.55);
+    rimLight.position.set(-22, 14, -18);
+    this.scene.add(rimLight);
 
-    const fillDir = new THREE.DirectionalLight(0x3a6ea5, 0.4);
-    fillDir.position.set(-20, 18, -16);
-    this.scene.add(fillDir);
+    const hemiFill = new THREE.HemisphereLight(0x8fa8c8, 0x15181e, 0.65);
+    this.scene.add(hemiFill);
   }
 
   _buildGeometry() {
@@ -156,17 +295,20 @@ export class Arena {
     const wallH = ARENA.WALL_HEIGHT;
     const platH = ARENA.PLATFORM_HEIGHT;
 
-    // Shared lightweight materials
-    const floorMat = new THREE.MeshLambertMaterial({ map: createGridTexture() });
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0x162235 });
-    const metalMat = new THREE.MeshLambertMaterial({ color: 0x1a263a });
-    const crateMat = new THREE.MeshLambertMaterial({ color: 0x172232 });
-    const crateCapMat = new THREE.MeshLambertMaterial({ color: 0x263852 });
-    const platformMat = new THREE.MeshLambertMaterial({ color: 0x1a2a40 });
-    const rampMat = new THREE.MeshLambertMaterial({ color: 0x20354f, side: THREE.DoubleSide });
-    const neonCyanMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-    const neonOrangeMat = new THREE.MeshBasicMaterial({ color: 0xff7b00 });
-    const circuitDimMat = new THREE.MeshBasicMaterial({ color: 0x0c7ea0 });
+    // Shared lightweight materials with procedural canvas textures
+    const floorMat = new THREE.MeshLambertMaterial({ map: createConcreteFloorTexture() });
+    const wallMat = new THREE.MeshLambertMaterial({ map: createRibbedWallTexture() });
+    const pillarMat = new THREE.MeshLambertMaterial({ map: createRibbedWallTexture() });
+    const barricadeMat = new THREE.MeshLambertMaterial({ map: createConcreteBarricadeTexture() });
+    const containerSlateMat = new THREE.MeshLambertMaterial({ map: createContainerTexture('#263244', '#d99616') });
+    const containerOliveMat = new THREE.MeshLambertMaterial({ map: createContainerTexture('#2b332d', '#cbd5e1') });
+    const platformMat = new THREE.MeshLambertMaterial({ color: 0x1d232c });
+    const rampMat = new THREE.MeshLambertMaterial({ color: 0x252d38, side: THREE.DoubleSide });
+    const hazardMat = new THREE.MeshBasicMaterial({ map: createHazardTexture() });
+    const steelTrimMat = new THREE.MeshLambertMaterial({ color: 0x333c4a });
+    const ceilingFixtureMat = new THREE.MeshBasicMaterial({ color: 0xcbe4f9 });
+    const tacticalCyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const floorMarkingMat = new THREE.MeshBasicMaterial({ color: 0x2b3646 });
 
     // 60x60 Floor
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(size, size), floorMat);
@@ -206,56 +348,48 @@ export class Arena {
     addBox(-half - wallThick / 2, wallH / 2, 0, wallThick, wallH, size, wallMat);
     addBox(half + wallThick / 2, wallH / 2, 0, wallThick, wallH, size, wallMat);
 
-    // Wall neon strips (decorative, no collider)
-    addDecorBox(0, 3.8, -half + 0.06, size, 0.18, 0.12, neonCyanMat);
-    addDecorBox(0, 3.8, half - 0.06, size, 0.18, 0.12, neonCyanMat);
-    addDecorBox(-half + 0.06, 3.8, 0, 0.12, 0.18, size, neonOrangeMat);
-    addDecorBox(half - 0.06, 3.8, 0, 0.12, 0.18, size, neonOrangeMat);
+    // Subtle wall trim & gantry light strips
+    addDecorBox(0, 3.8, -half + 0.06, size, 0.14, 0.1, steelTrimMat);
+    addDecorBox(0, 3.8, half - 0.06, size, 0.14, 0.1, steelTrimMat);
+    addDecorBox(-half + 0.06, 3.8, 0, 0.1, 0.14, size, steelTrimMat);
+    addDecorBox(half - 0.06, 3.8, 0, 0.1, 0.14, size, steelTrimMat);
 
-    addDecorBox(0, 7.2, -half + 0.06, size, 0.12, 0.1, neonCyanMat);
-    addDecorBox(0, 7.2, half - 0.06, size, 0.12, 0.1, neonCyanMat);
+    addDecorBox(0, 7.2, -half + 0.06, size, 0.1, 0.08, tacticalCyanMat);
+    addDecorBox(0, 7.2, half - 0.06, size, 0.1, 0.08, tacticalCyanMat);
 
-    // Sci-Fi Neon Ceiling Light Strips & Gantry Beams
+    // Overhead Hangar Gantry Beams & Industrial Light Fixtures
     for (const gz of [-16, 0, 16]) {
-      addDecorBox(0, wallH - 0.2, gz, size - 2, 0.42, 0.75, metalMat);
-      addDecorBox(-14, wallH - 0.44, gz, 16, 0.08, 0.24, gz === 0 ? neonOrangeMat : neonCyanMat);
-      addDecorBox(14, wallH - 0.44, gz, 16, 0.08, 0.24, gz === 0 ? neonOrangeMat : neonCyanMat);
+      addDecorBox(0, wallH - 0.2, gz, size - 2, 0.44, 0.8, steelTrimMat);
+      addDecorBox(-14, wallH - 0.45, gz, 14, 0.06, 0.26, ceilingFixtureMat);
+      addDecorBox(14, wallH - 0.45, gz, 14, 0.06, 0.26, ceilingFixtureMat);
     }
     for (const gx of [-18, 18]) {
-      addDecorBox(gx, wallH - 0.16, 0, 0.65, 0.34, size - 2, metalMat);
-      addDecorBox(gx, wallH - 0.35, -10, 0.18, 0.06, 12, neonCyanMat);
-      addDecorBox(gx, wallH - 0.35, 10, 0.18, 0.06, 12, neonCyanMat);
+      addDecorBox(gx, wallH - 0.16, 0, 0.65, 0.34, size - 2, steelTrimMat);
     }
 
-    // Glowing Floor Circuit Paths
-    addDecorBox(0, 0.015, -14.5, 0.22, 0.02, 22, circuitDimMat);
-    addDecorBox(0, 0.015, 14.5, 0.22, 0.02, 22, circuitDimMat);
-    addDecorBox(-22.5, 0.015, 0, 11, 0.02, 0.22, neonCyanMat);
-    addDecorBox(22.5, 0.015, 0, 11, 0.02, 0.22, neonCyanMat);
-    addDecorBox(-12, 0.015, -12, 0.16, 0.02, 12, neonOrangeMat);
-    addDecorBox(12, 0.015, -12, 0.16, 0.02, 12, neonOrangeMat);
-    addDecorBox(-12, 0.015, 12, 0.16, 0.02, 12, neonOrangeMat);
-    addDecorBox(12, 0.015, 12, 0.16, 0.02, 12, neonOrangeMat);
+    // Subtle Painted Floor Lane Markings
+    addDecorBox(0, 0.012, -14.5, 0.24, 0.02, 20, floorMarkingMat);
+    addDecorBox(0, 0.012, 14.5, 0.24, 0.02, 20, floorMarkingMat);
+    addDecorBox(-22.5, 0.012, 0, 10, 0.02, 0.24, floorMarkingMat);
+    addDecorBox(22.5, 0.012, 0, 10, 0.02, 0.24, floorMarkingMat);
 
-    // Elevated Central Platforms (West & East decks + Central Skybridge)
-    // West platform: x in [-9, -3], z in [-5, 5], height 2.6
+    // Elevated Central Platforms (West & East decks + Central Skybridge) with Hazard Stripes
     addBox(-6, platH / 2, 0, 6, platH, 10, platformMat);
-    addDecorBox(-6, platH - 0.08, -5.02, 6, 0.14, 0.08, neonCyanMat);
-    addDecorBox(-6, platH - 0.08, 5.02, 6, 0.14, 0.08, neonCyanMat);
+    addDecorBox(-6, platH - 0.11, -5.03, 6, 0.2, 0.08, hazardMat);
+    addDecorBox(-6, platH - 0.11, 5.03, 6, 0.2, 0.08, hazardMat);
 
-    // East platform: x in [3, 9], z in [-5, 5], height 2.6
     addBox(6, platH / 2, 0, 6, platH, 10, platformMat);
-    addDecorBox(6, platH - 0.08, -5.02, 6, 0.14, 0.08, neonCyanMat);
-    addDecorBox(6, platH - 0.08, 5.02, 6, 0.14, 0.08, neonCyanMat);
+    addDecorBox(6, platH - 0.11, -5.03, 6, 0.2, 0.08, hazardMat);
+    addDecorBox(6, platH - 0.11, 5.03, 6, 0.2, 0.08, hazardMat);
 
-    // Central connecting bridge: x in [-3, 3], z in [-3.4, 3.4], y in [2.05, 2.6] (walkable over AND under!)
     const bridgeThick = 0.55;
     addBox(0, platH - bridgeThick / 2, 0, 6, bridgeThick, 6.8, platformMat);
-    addDecorBox(0, platH - 0.08, -3.42, 6, 0.14, 0.08, neonOrangeMat);
-    addDecorBox(0, platH - 0.08, 3.42, 6, 0.14, 0.08, neonOrangeMat);
+    addDecorBox(0, platH - 0.11, -3.43, 6, 0.2, 0.08, hazardMat);
+    addDecorBox(0, platH - 0.11, 3.43, 6, 0.2, 0.08, hazardMat);
 
-    // Center Weapon Crate Pad indicator on bridge top
-    addDecorBox(0, platH + 0.015, 0, 2.2, 0.03, 2.2, neonCyanMat);
+    // Center Weapon Crate Pad with Hazard Border
+    addDecorBox(0, platH + 0.015, 0, 2.3, 0.03, 2.3, hazardMat);
+    addDecorBox(0, platH + 0.02, 0, 1.85, 0.03, 1.85, platformMat);
 
     // Two Ramps leading up to West & East platforms
     // West Ramp: x from -17 (y=0) to -9 (y=2.6), z from -2.4 to 2.4
@@ -286,35 +420,32 @@ export class Arena {
       [18, 18],
     ];
     for (const [px, pz] of pillarCoords) {
-      addBox(px, 3.5, pz, 2.4, 7.0, 2.4, metalMat);
-      addDecorBox(px, 2.2, pz, 2.48, 0.16, 2.48, neonCyanMat);
-      addDecorBox(px, 5.2, pz, 2.48, 0.14, 2.48, neonOrangeMat);
+      addBox(px, 3.5, pz, 2.4, 7.0, 2.4, pillarMat);
+      addDecorBox(px, 1.1, pz, 2.52, 0.24, 2.52, hazardMat);
+      addDecorBox(px, 4.6, pz, 2.48, 0.16, 2.48, steelTrimMat);
     }
 
-    // Symmetrical Cover Crates
-    const crates = [
-      // North & South midfield cover
-      { x: 0, z: -14.5, w: 4.4, h: 1.75, d: 1.6, trim: neonCyanMat },
-      { x: 0, z: 14.5, w: 4.4, h: 1.75, d: 1.6, trim: neonCyanMat },
-      // Diagonal inner cover
-      { x: -12, z: -10.5, w: 2.2, h: 1.9, d: 2.2, trim: neonOrangeMat },
-      { x: 12, z: -10.5, w: 2.2, h: 1.9, d: 2.2, trim: neonOrangeMat },
-      { x: -12, z: 10.5, w: 2.2, h: 1.9, d: 2.2, trim: neonOrangeMat },
-      { x: 12, z: 10.5, w: 2.2, h: 1.9, d: 2.2, trim: neonOrangeMat },
-      // Outer flank crates
-      { x: -22, z: 0, w: 1.8, h: 2.1, d: 4.2, trim: neonCyanMat },
-      { x: 22, z: 0, w: 1.8, h: 2.1, d: 4.2, trim: neonCyanMat },
-      // Low step crates near spawn zones
-      { x: -7, z: -21, w: 2.6, h: 1.4, d: 2.0, trim: neonOrangeMat },
-      { x: 7, z: 21, w: 2.6, h: 1.4, d: 2.0, trim: neonOrangeMat },
+    // Symmetrical Reinforced Concrete Barricades & Corrugated Shipping Containers
+    const covers = [
+      // North & South reinforced concrete barricades
+      { x: 0, z: -14.5, w: 4.4, h: 1.75, d: 1.6, mat: barricadeMat, cap: steelTrimMat },
+      { x: 0, z: 14.5, w: 4.4, h: 1.75, d: 1.6, mat: barricadeMat, cap: steelTrimMat },
+      // Diagonal inner concrete barricades
+      { x: -12, z: -10.5, w: 2.2, h: 1.9, d: 2.2, mat: barricadeMat, cap: steelTrimMat },
+      { x: 12, z: -10.5, w: 2.2, h: 1.9, d: 2.2, mat: barricadeMat, cap: steelTrimMat },
+      { x: -12, z: 10.5, w: 2.2, h: 1.9, d: 2.2, mat: barricadeMat, cap: steelTrimMat },
+      { x: 12, z: 10.5, w: 2.2, h: 1.9, d: 2.2, mat: barricadeMat, cap: steelTrimMat },
+      // Outer flank corrugated steel shipping containers
+      { x: -22, z: 0, w: 2.1, h: 2.3, d: 4.6, mat: containerSlateMat, cap: steelTrimMat },
+      { x: 22, z: 0, w: 2.1, h: 2.3, d: 4.6, mat: containerSlateMat, cap: steelTrimMat },
+      // Spawn-zone cargo containers
+      { x: -7, z: -21, w: 2.8, h: 1.6, d: 2.2, mat: containerOliveMat, cap: steelTrimMat },
+      { x: 7, z: 21, w: 2.8, h: 1.6, d: 2.2, mat: containerOliveMat, cap: steelTrimMat },
     ];
 
-    for (const c of crates) {
-      addBox(c.x, c.h / 2, c.z, c.w, c.h, c.d, crateMat);
-      // Dark metallic armor cap + glowing trim edges
-      addDecorBox(c.x, c.h - 0.06, c.z, c.w + 0.08, 0.12, c.d + 0.08, crateCapMat);
-      addDecorBox(c.x, c.h - 0.16, c.z, c.w + 0.1, 0.07, c.d + 0.1, c.trim);
-      addDecorBox(c.x, 0.12, c.z, c.w + 0.06, 0.06, c.d + 0.06, c.trim);
+    for (const c of covers) {
+      addBox(c.x, c.h / 2, c.z, c.w, c.h, c.d, c.mat);
+      addDecorBox(c.x, c.h - 0.05, c.z, c.w + 0.06, 0.1, c.d + 0.06, c.cap);
     }
   }
 

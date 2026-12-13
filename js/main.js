@@ -1,6 +1,7 @@
 import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 import {
   ARENA,
+  BARREL,
   CRATE_LIFETIME,
   CRATE_PICKUP_RADIUS,
   CRATE_WEAPON_IDS,
@@ -14,7 +15,7 @@ import {
 } from './config.js';
 import { audio } from './audio.js';
 import { NetworkManager } from './network.js';
-import { Arena, STORY_TERMINAL_SPOTS } from './arena.js';
+import { Arena, STORY_BARREL_SPOTS, STORY_TERMINAL_SPOTS } from './arena.js';
 import {
   EffectsPool,
   ReviveBeacon,
@@ -23,6 +24,7 @@ import {
   WeaponViewmodel,
   createDataTerminalVisual,
   createEnemyVisual,
+  createExplosiveBarrelVisual,
   getSharedAssets,
 } from './entities.js';
 
@@ -145,11 +147,15 @@ window.addEventListener('resize', () => {
 });
 
 // ---------- Input State ----------
+const PITCH_LIMIT = Math.PI / 2.2;
 const keys = { w: false, s: false, a: false, d: false };
 const localLook = { yaw: 0, pitch: 0 };
+let strafeTilt = 0;
+let cameraShake = 0;
 let mouseDown = false;
 let inputSeq = { jump: 0, dash: 0, reload: 0 };
 let pointerLocked = false;
+const tmpMuzzlePos = new THREE.Vector3();
 
 // ---------- Match & Network State ----------
 let gameMode = 'coop'; // 'coop' | 'story'
@@ -188,6 +194,7 @@ function createPlayerState(id, name, spawnX, spawnZ) {
     grounded: true,
     hp: PLAYER.MAX_HP,
     maxHp: PLAYER.MAX_HP,
+    graceTimer: 0,
     downed: false,
     downedTimer: 0,
     reviveProgress: 0,
@@ -195,6 +202,8 @@ function createPlayerState(id, name, spawnX, spawnZ) {
     dashTimer: 0,
     dashDirX: 0,
     dashDirZ: 0,
+    slideVelX: 0,
+    slideVelZ: 0,
     weaponId: 'PULSE_RIFLE',
     tempWeaponTimer: 0,
     ammo: WEAPONS.PULSE_RIFLE.magSize,
@@ -270,6 +279,8 @@ const story = {
   transitionTimer: 0,
   terminals: new Map(), // id -> { id, x, y, z, hp, maxHp, destroyed, visual }
   terminalHitMeshes: [],
+  barrels: new Map(), // id -> { id, x, y, z, hp, exploded, visual }
+  barrelHitMeshes: [],
   bossId: null,
 };
 
@@ -338,6 +349,23 @@ function clearStoryTerminals() {
   }
   story.terminals.clear();
   story.terminalHitMeshes.length = 0;
+}
+
+function clearStoryBarrels() {
+  for (const b of story.barrels.values()) {
+    scene.remove(b.visual.root);
+  }
+  story.barrels.clear();
+  story.barrelHitMeshes.length = 0;
+}
+
+function rebuildBarrelHitMeshes() {
+  story.barrelHitMeshes.length = 0;
+  for (const b of story.barrels.values()) {
+    if (!b.exploded) {
+      for (const m of b.visual.hitMeshes) story.barrelHitMeshes.push(m);
+    }
+  }
 }
 
 function startRadioComms(text) {
@@ -594,10 +622,7 @@ function requestPlayLock() {
   renderer.domElement.requestPointerLock?.();
 }
 
-el.btnEngage.addEventListener('click', requestPlayLock);
-el.pointerOverlay.addEventListener('click', (e) => {
-  if (e.target === el.pointerOverlay) requestPlayLock();
-});
+el.pointerOverlay.addEventListener('click', requestPlayLock);
 
 el.btnPlayAgain.addEventListener('click', () => {
   if (role !== 'host') return;
@@ -613,6 +638,7 @@ function returnToMainMenu() {
   clearAllEnemies(sim.enemies);
   clearAllEnemies(clientState.enemies);
   clearStoryTerminals();
+  clearStoryBarrels();
   effects.syncOrbs([]);
   sim.orbs.length = 0;
   clientState.orbs.length = 0;
@@ -653,32 +679,45 @@ el.btnRetryChapter.addEventListener('click', () => {
 });
 
 // ---------- Pointer Lock & Keyboard / Mouse ----------
+renderer.domElement.addEventListener('click', () => {
+  if (matchPhase === 'playing' && document.pointerLockElement !== renderer.domElement) {
+    audio.unlock();
+    renderer.domElement.requestPointerLock?.();
+  }
+});
+
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === renderer.domElement;
   if (matchPhase === 'playing') {
     if (pointerLocked) {
+      document.activeElement?.blur?.();
       el.pointerOverlay.classList.add('hidden');
       el.hud.classList.remove('hidden');
     } else {
       keys.w = keys.s = keys.a = keys.d = false;
       mouseDown = false;
-      el.promptTitle.textContent = 'CURSOR UNLOCKED';
-      el.promptSubtitle.textContent = 'Click below to resume combat.';
+      el.promptTitle.textContent = 'PAUSED';
+      el.promptSubtitle.textContent = 'Paused — Click to Resume';
       el.btnEngage.textContent = 'CLICK TO RESUME';
       el.pointerOverlay.classList.remove('hidden');
     }
   }
 });
 
-document.addEventListener('mousemove', (e) => {
-  if (!pointerLocked || matchPhase !== 'playing') return;
+window.addEventListener('blur', () => {
+  keys.w = keys.s = keys.a = keys.d = false;
+  mouseDown = false;
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
   const sens = 0.0022;
   localLook.yaw -= e.movementX * sens;
-  localLook.pitch = Math.max(-1.45, Math.min(1.45, localLook.pitch - e.movementY * sens));
+  localLook.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, localLook.pitch - e.movementY * sens));
 });
 
 window.addEventListener('mousedown', (e) => {
-  if (e.button !== 0 || !pointerLocked || matchPhase !== 'playing') return;
+  if (e.button !== 0 || document.pointerLockElement !== renderer.domElement || matchPhase !== 'playing') return;
   audio.unlock();
   mouseDown = true;
 });
@@ -688,7 +727,8 @@ window.addEventListener('mouseup', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (matchPhase !== 'playing' || !pointerLocked) return;
+  if (matchPhase !== 'playing' || document.pointerLockElement !== renderer.domElement) return;
+  if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
   switch (e.code) {
     case 'KeyW': keys.w = true; break;
@@ -696,7 +736,6 @@ window.addEventListener('keydown', (e) => {
     case 'KeyA': keys.a = true; break;
     case 'KeyD': keys.d = true; break;
     case 'Space':
-      e.preventDefault();
       inputSeq.jump++;
       break;
     case 'ShiftLeft':
@@ -793,6 +832,11 @@ function spawnEnemyOnHost(type, fixedPos = null) {
   const waveScale = gameMode === 'coop' ? (sim.wave - 1) * cfg.hpPerWave : 0;
   const maxHp = cfg.baseHp + waveScale;
 
+  const initCd =
+    type === 'stalker'
+      ? 0.9 + Math.random() * (cfg.fireCooldownMax - 0.9)
+      : 0.5 + Math.random() * 0.5;
+
   const visual = spawnEnemyVisualInMap(sim.enemies, id, type, x, y, z, 0);
   sim.enemies.set(id, {
     id,
@@ -804,12 +848,18 @@ function spawnEnemyOnHost(type, fixedPos = null) {
     yaw: 0,
     hp: maxHp,
     maxHp,
-    attackCd: 0.5 + Math.random() * 0.5,
+    attackCd: initCd,
     locking: false,
     lockTimer: 0,
     lockX: 0,
     lockY: 0,
     lockZ: 0,
+    knockX: 0,
+    knockZ: 0,
+    flinchTimer: 0,
+    telegraphing: false,
+    telegraphTimer: 0,
+    strafeDir: Math.random() < 0.5 ? -1 : 1,
     strafePhase: Math.random() * Math.PI * 2,
     visual,
   });
@@ -819,6 +869,7 @@ function spawnEnemyOnHost(type, fixedPos = null) {
 
 function updatePlayerSim(p, input, dt) {
   // Timers
+  if (p.graceTimer > 0) p.graceTimer = Math.max(0, p.graceTimer - dt);
   if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
   if (p.fireCooldown > 0) p.fireCooldown = Math.max(0, p.fireCooldown - dt);
 
@@ -873,26 +924,33 @@ function updatePlayerSim(p, input, dt) {
     moveZ /= moveLen;
   }
 
-  // Dash trigger
+  // Sprint / Slide Momentum Trigger (Shift)
   if (input.dashSeq > p.lastDashSeq) {
     p.lastDashSeq = input.dashSeq;
     if (p.dashCooldown <= 0) {
       p.dashCooldown = PLAYER.DASH_COOLDOWN;
-      p.dashTimer = PLAYER.DASH_DURATION;
+      p.dashTimer = 0.24;
       p.dashDirX = moveLen > 0 ? moveX : forwardX;
       p.dashDirZ = moveLen > 0 ? moveZ : forwardZ;
+      p.slideVelX = p.dashDirX * PLAYER.DASH_SPEED;
+      p.slideVelZ = p.dashDirZ * PLAYER.DASH_SPEED;
       emitEvent({ k: 'dash', who: p.id });
     }
   }
 
   if (p.dashTimer > 0) {
-    p.dashTimer -= dt;
-    p.x += p.dashDirX * PLAYER.DASH_SPEED * dt;
-    p.z += p.dashDirZ * PLAYER.DASH_SPEED * dt;
-  } else {
-    p.x += moveX * PLAYER.SPEED * dt;
-    p.z += moveZ * PLAYER.SPEED * dt;
+    p.dashTimer = Math.max(0, p.dashTimer - dt);
   }
+  const slideDecay = Math.exp(-dt * 7.2);
+  p.slideVelX *= slideDecay;
+  p.slideVelZ *= slideDecay;
+  if (Math.hypot(p.slideVelX, p.slideVelZ) < 0.25) {
+    p.slideVelX = 0;
+    p.slideVelZ = 0;
+  }
+
+  p.x += (moveX * PLAYER.SPEED + p.slideVelX) * dt;
+  p.z += (moveZ * PLAYER.SPEED + p.slideVelZ) * dt;
 
   // Jump trigger
   if (input.jumpSeq > p.lastJumpSeq) {
@@ -964,28 +1022,40 @@ function updatePlayerSim(p, input, dt) {
 }
 
 function fireWeaponOnHost(p, weapon) {
-  // Ensure enemy and terminal transforms are current for exact raycasts
+  // Ensure enemy, terminal, and barrel transforms are current for exact raycasts
   for (const e of sim.enemies.values()) {
     e.visual.root.updateMatrixWorld(true);
   }
   for (const t of story.terminals.values()) {
     t.visual.root.updateMatrixWorld(true);
   }
+  for (const b of story.barrels.values()) {
+    if (!b.exploded) b.visual.root.updateMatrixWorld(true);
+  }
 
   const eyeX = p.x;
   const eyeY = p.y + PLAYER.EYE_HEIGHT;
   const eyeZ = p.z;
 
-  // Muzzle start offset slightly right/down from eye for crisp tracer visuals
-  const rightX = Math.cos(p.yaw);
-  const rightZ = -Math.sin(p.yaw);
-  const fwdX = -Math.sin(p.yaw);
-  const fwdZ = -Math.cos(p.yaw);
-  const muzzleStart = {
-    x: eyeX + rightX * 0.22 + fwdX * 0.45,
-    y: eyeY - 0.14,
-    z: eyeZ + rightZ * 0.22 + fwdZ * 0.45,
-  };
+  // Use actual viewmodel rifle muzzle tip for local shots so glowing laser bolts emerge straight from barrel
+  let muzzleStart;
+  if (p.id === role && document.pointerLockElement === renderer.domElement) {
+    camera.position.set(p.x, p.y + PLAYER.EYE_HEIGHT, p.z);
+    camera.rotation.set(localLook.pitch, localLook.yaw, strafeTilt);
+    camera.updateMatrixWorld(true);
+    viewmodel.getWorldMuzzlePos(tmpMuzzlePos);
+    muzzleStart = { x: tmpMuzzlePos.x, y: tmpMuzzlePos.y, z: tmpMuzzlePos.z };
+  } else {
+    const rightX = Math.cos(p.yaw);
+    const rightZ = -Math.sin(p.yaw);
+    const fwdX = -Math.sin(p.yaw);
+    const fwdZ = -Math.cos(p.yaw);
+    muzzleStart = {
+      x: eyeX + rightX * 0.22 + fwdX * 0.45,
+      y: eyeY - 0.14,
+      z: eyeZ + rightZ * 0.22 + fwdZ * 0.45,
+    };
+  }
 
   tmpEuler.set(p.pitch, p.yaw, 0, 'YXZ');
 
@@ -1022,6 +1092,10 @@ function fireWeaponOnHost(p, weapon) {
       gameMode === 'story' && story.terminalHitMeshes.length > 0
         ? hostRaycaster.intersectObjects(story.terminalHitMeshes, false)
         : [];
+    const barrelHits =
+      gameMode === 'story' && story.barrelHitMeshes.length > 0
+        ? hostRaycaster.intersectObjects(story.barrelHitMeshes, false)
+        : [];
 
     if (weapon.piercing) {
       const hitEnemyBest = new Map();
@@ -1033,7 +1107,7 @@ function fireWeaponOnHost(p, weapon) {
         if (!prev || isWp) hitEnemyBest.set(eid, { isWp, point: h.point });
       }
       for (const [eid, info] of hitEnemyBest.entries()) {
-        const res = damageEnemyOnHost(eid, weapon.damage, info.isWp, p, info.point);
+        const res = damageEnemyOnHost(eid, weapon.damage, info.isWp, p, info.point, tmpDir.x, tmpDir.z);
         if (res.hit) {
           anyHit = true;
           if (res.crit) anyCrit = true;
@@ -1048,22 +1122,44 @@ function fireWeaponOnHost(p, weapon) {
           if (damageTerminalOnStory(tid, weapon.damage, h.point)) anyHit = true;
         }
       }
+      const hitBarrels = new Set();
+      for (const h of barrelHits) {
+        if (h.distance > wallDist) break;
+        const bid = h.object.userData.barrelId;
+        if (!hitBarrels.has(bid)) {
+          hitBarrels.add(bid);
+          if (damageBarrelOnStory(bid, weapon.damage, p, h.point)) anyHit = true;
+        }
+      }
     } else {
       const eHit = enemyHits.length > 0 && enemyHits[0].distance < wallDist ? enemyHits[0] : null;
       const tHit = terminalHits.length > 0 && terminalHits[0].distance < wallDist ? terminalHits[0] : null;
+      const bHit = barrelHits.length > 0 && barrelHits[0].distance < wallDist ? barrelHits[0] : null;
 
-      if (eHit && (!tHit || eHit.distance <= tHit.distance)) {
-        endPoint = eHit.point;
-        const eid = eHit.object.userData.enemyId;
-        const isWp = !!eHit.object.userData.isWeakpoint;
-        const res = damageEnemyOnHost(eid, weapon.damage, isWp, p, eHit.point);
+      let closestKind = null;
+      let closestHit = null;
+      let bestD = wallDist;
+      if (eHit && eHit.distance < bestD) { bestD = eHit.distance; closestKind = 'enemy'; closestHit = eHit; }
+      if (tHit && tHit.distance < bestD) { bestD = tHit.distance; closestKind = 'terminal'; closestHit = tHit; }
+      if (bHit && bHit.distance < bestD) { bestD = bHit.distance; closestKind = 'barrel'; closestHit = bHit; }
+
+      if (closestKind === 'enemy') {
+        endPoint = closestHit.point;
+        const eid = closestHit.object.userData.enemyId;
+        const isWp = !!closestHit.object.userData.isWeakpoint;
+        const res = damageEnemyOnHost(eid, weapon.damage, isWp, p, closestHit.point, tmpDir.x, tmpDir.z);
         if (res.hit) {
           anyHit = true;
           if (res.crit) anyCrit = true;
         }
-      } else if (tHit) {
-        endPoint = tHit.point;
-        if (damageTerminalOnStory(tHit.object.userData.terminalId, weapon.damage, tHit.point)) {
+      } else if (closestKind === 'terminal') {
+        endPoint = closestHit.point;
+        if (damageTerminalOnStory(closestHit.object.userData.terminalId, weapon.damage, closestHit.point)) {
+          anyHit = true;
+        }
+      } else if (closestKind === 'barrel') {
+        endPoint = closestHit.point;
+        if (damageBarrelOnStory(closestHit.object.userData.barrelId, weapon.damage, p, closestHit.point)) {
           anyHit = true;
         }
       }
@@ -1087,6 +1183,62 @@ function fireWeaponOnHost(p, weapon) {
   }
 }
 
+function damageBarrelOnStory(bid, damage, attacker, hitPoint) {
+  const b = story.barrels.get(bid);
+  if (!b || b.exploded) return false;
+  b.hp -= damage;
+  b.visual.flashTimer = 0.06;
+  b.visual.body.material = sharedAssets.flashMat;
+  if (hitPoint) {
+    effects.spawnExplosion(hitPoint.x, hitPoint.y, hitPoint.z, 'orange', 4, 5);
+  }
+  if (b.hp <= 0) {
+    detonateBarrelOnStory(b, attacker);
+  }
+  return true;
+}
+
+function detonateBarrelOnStory(b, attacker) {
+  if (b.exploded) return;
+  b.exploded = true;
+  scene.remove(b.visual.root);
+  rebuildBarrelHitMeshes();
+
+  // Big AoE blast visual + audio + camera shake
+  effects.spawnExplosion(b.x, b.y + 0.7, b.z, 'orange', 20, 12);
+  effects.spawnExplosion(b.x, b.y + 0.9, b.z, 'cyan', 12, 10);
+  effects.spawnExplosion(b.x, b.y + 0.6, b.z, 'red', 10, 9);
+  audio.playExplosion(true);
+  cameraShake = Math.max(cameraShake, 0.25);
+
+  // AoE damage to nearby enemies
+  const enemyIds = Array.from(sim.enemies.keys());
+  for (const eid of enemyIds) {
+    const e = sim.enemies.get(eid);
+    if (!e) continue;
+    const dx = e.x - b.x;
+    const dy = e.y - b.y;
+    const dz = e.z - b.z;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist <= BARREL.RADIUS) {
+      const falloff = 1 - 0.45 * (dist / BARREL.RADIUS);
+      const nx = dist > 0.01 ? dx / dist : 0;
+      const nz = dist > 0.01 ? dz / dist : 0;
+      damageEnemyOnHost(eid, BARREL.DAMAGE * falloff, false, attacker, { x: e.x, y: e.y + 1, z: e.z }, nx, nz);
+    }
+  }
+
+  // Chain-detonate nearby barrels
+  for (const other of story.barrels.values()) {
+    if (!other.exploded) {
+      const d = Math.hypot(other.x - b.x, other.y - b.y, other.z - b.z);
+      if (d <= 6.2) {
+        detonateBarrelOnStory(other, attacker);
+      }
+    }
+  }
+}
+
 function damageTerminalOnStory(tid, damage, hitPoint) {
   const t = story.terminals.get(tid);
   if (!t || t.destroyed) return false;
@@ -1101,6 +1253,7 @@ function damageTerminalOnStory(tid, damage, hitPoint) {
     t.visual.screen.material = sharedAssets.terminalGreenMat;
     t.visual.beacon.material = sharedAssets.terminalGreenMat;
     effects.spawnExplosion(t.x, t.y + 1.5, t.z, 'green', 16, 9);
+    effects.spawnExplosion(t.x, t.y + 1.5, t.z, 'cyan', 10, 8);
     audio.playExplosion(false);
     audio.playPickup();
   } else if (hitPoint) {
@@ -1109,7 +1262,7 @@ function damageTerminalOnStory(tid, damage, hitPoint) {
   return true;
 }
 
-function damageEnemyOnHost(eid, baseDamage, isWeakpoint, attacker, hitPoint) {
+function damageEnemyOnHost(eid, baseDamage, isWeakpoint, attacker, hitPoint, rayDirX = 0, rayDirZ = 0) {
   const e = sim.enemies.get(eid);
   if (!e) return { hit: false, crit: false };
 
@@ -1118,9 +1271,13 @@ function damageEnemyOnHost(eid, baseDamage, isWeakpoint, attacker, hitPoint) {
   const dmg = baseDamage * mult;
   e.hp -= dmg;
 
-  // Trigger visual hit flash
-  e.visual.flashTimer = 0.065;
+  // Directional hit-flinch & knockback impulse
+  e.visual.flashTimer = 0.08;
   e.visual.flashTarget.material = sharedAssets.flashMat;
+  e.flinchTimer = 0.12;
+  const kbForce = e.type === 'stalker' ? 5.8 : e.type === 'tripod' ? 3.4 : e.type === 'juggernaut' ? 1.5 : 0.7;
+  e.knockX += rayDirX * kbForce;
+  e.knockZ += rayDirZ * kbForce;
 
   if (e.hp <= 0) {
     attacker.kills++;
@@ -1159,8 +1316,13 @@ function damageEnemyOnHost(eid, baseDamage, isWeakpoint, attacker, hitPoint) {
 }
 
 function applyDamageToPlayer(p, amount) {
-  if (p.downed || matchPhase !== 'playing') return;
+  if (p.downed || matchPhase !== 'playing' || p.graceTimer > 0) return;
+  p.graceTimer = PLAYER.DAMAGE_GRACE_DURATION;
   p.hp = Math.max(0, p.hp - amount);
+  if (p.id === role) {
+    prevLocalHp = p.hp;
+    triggerDamageFlash();
+  }
   if (p.hp <= 0) {
     if (gameMode === 'story') {
       triggerStoryMissionFailed();
@@ -1193,14 +1355,52 @@ function updateEnemiesOnHost(dt, timeSec) {
   if (gameMode === 'coop' && !sim.players.client.downed) livingTargets.push(sim.players.client);
   if (livingTargets.length === 0) return;
 
-  for (const e of sim.enemies.values()) {
+  const minSep = ENEMY_TYPES.stalker.minSeparation;
+  const enemyList = Array.from(sim.enemies.values());
+
+  for (const e of enemyList) {
     const cfg = ENEMY_TYPES[e.type];
 
-    // Hit flash recovery
+    // Hit flash & directional flinch recovery + knockback decay
     if (e.visual.flashTimer > 0) {
       e.visual.flashTimer -= dt;
       if (e.visual.flashTimer <= 0) {
         e.visual.flashTarget.material = e.visual.baseFlashMat;
+      }
+    }
+    if (e.flinchTimer > 0) {
+      e.flinchTimer = Math.max(0, e.flinchTimer - dt);
+    }
+    e.visual.root.rotation.x = e.flinchTimer > 0 ? 0.18 * (e.flinchTimer / 0.12) : 0;
+
+    if (Math.abs(e.knockX) > 0.02 || Math.abs(e.knockZ) > 0.02) {
+      e.x += e.knockX * dt;
+      e.z += e.knockZ * dt;
+      const kbDecay = Math.exp(-dt * 12);
+      e.knockX *= kbDecay;
+      e.knockZ *= kbDecay;
+    }
+
+    // Boid separation force from all other active enemies (prevents clumping)
+    let sepX = 0;
+    let sepZ = 0;
+    for (const other of enemyList) {
+      if (other.id === e.id) continue;
+      const sdx = e.x - other.x;
+      const sdz = e.z - other.z;
+      const distSq = sdx * sdx + sdz * sdz;
+      const reqSep = Math.max(minSep, cfg.radius + ENEMY_TYPES[other.type].radius + 1.2);
+      if (distSq < reqSep * reqSep) {
+        const dist = Math.sqrt(distSq);
+        if (dist > 0.001) {
+          const strength = (reqSep - dist) / reqSep;
+          sepX += (sdx / dist) * strength;
+          sepZ += (sdz / dist) * strength;
+        } else {
+          const ang = (e.id * 1.7) % (Math.PI * 2);
+          sepX += Math.cos(ang);
+          sepZ += Math.sin(ang);
+        }
       }
     }
 
@@ -1226,12 +1426,33 @@ function updateEnemiesOnHost(dt, timeSec) {
     e.attackCd = Math.max(0, e.attackCd - dt);
 
     if (e.type === 'stalker') {
-      // Fast floating octahedron drone that strafes and rushes at eye level
-      const strafe = Math.sin(timeSec * 3.1 + e.strafePhase) * 0.65;
+      // Stand-off combat (preferred 10-16, stop approach <= 12, backpedal < 8) + side orbit + separation
       const perpX = -dirZ;
       const perpZ = dirX;
-      e.x += (dirX + perpX * strafe) * cfg.speed * dt;
-      e.z += (dirZ + perpZ * strafe) * cfg.speed * dt;
+      const targetChestY = target.y + 1.25;
+      const los = hasLineOfSight(e.x, e.y, e.z, target.x, targetChestY, target.z);
+
+      let moveX = sepX * 6.5;
+      let moveZ = sepZ * 6.5;
+
+      if (horizDist > cfg.stopApproachDist || !los) {
+        // Approach until within 12 units (with slight lateral weave)
+        const weave = Math.sin(timeSec * 2.2 + e.strafePhase) * 0.35;
+        moveX += (dirX + perpX * weave) * cfg.speed;
+        moveZ += (dirZ + perpZ * weave) * cfg.speed;
+      } else if (horizDist < cfg.backpedalDist) {
+        // Actively backpedal away if closer than 8 units + gentle strafe
+        moveX += (-dirX * 0.9 + perpX * e.strafeDir * 0.55) * cfg.speed;
+        moveZ += (-dirZ * 0.9 + perpZ * e.strafeDir * 0.55) * cfg.speed;
+      } else {
+        // Inside 8-12+ combat sweet spot: stop closing in, strafe sideways in an orbit
+        const orbitOsc = Math.sin(timeSec * 1.1 + e.strafePhase) >= 0 ? e.strafeDir : -e.strafeDir;
+        moveX += perpX * orbitOsc * cfg.speed * 0.85;
+        moveZ += perpZ * orbitOsc * cfg.speed * 0.85;
+      }
+
+      e.x += moveX * dt;
+      e.z += moveZ * dt;
 
       const posTmp = { x: e.x, y: Math.max(0, e.y - 0.8), z: e.z };
       arena.resolveHorizontalCollision(posTmp, cfg.radius, 1.2);
@@ -1239,21 +1460,52 @@ function updateEnemiesOnHost(dt, timeSec) {
       e.z = posTmp.z;
 
       const ground = arena.getSupportHeight(e.x, e.z, Math.max(target.y + 0.5, e.y), cfg.radius);
-      const targetHoverY = Math.max(ground, target.y) + cfg.hoverHeight + Math.sin(timeSec * 4.5 + e.id) * 0.2;
+      const targetHoverY = Math.max(ground, target.y) + cfg.hoverHeight + Math.sin(timeSec * 3.8 + e.id) * 0.24;
       e.y += (targetHoverY - e.y) * Math.min(1, dt * 5);
 
-      const dist3d = Math.hypot(target.x - e.x, target.y + 1.2 - e.y, target.z - e.z);
-      if (dist3d <= cfg.attackRange && e.attackCd <= 0) {
-        e.attackCd = cfg.attackCooldown;
-        applyDamageToPlayer(target, cfg.damage);
+      // Ranged plasma blaster with 0.35s bright orange/white telegraph
+      if (e.telegraphing) {
+        e.telegraphTimer -= dt;
+        if (e.visual.flashTimer <= 0) {
+          e.visual.flashTarget.material = sharedAssets.stalkerTelegraphMat;
+          if (e.visual.ringMesh) e.visual.ringMesh.material = sharedAssets.flashMat;
+        }
+        if (e.telegraphTimer <= 0) {
+          e.telegraphing = false;
+          if (e.visual.flashTimer <= 0) {
+            e.visual.flashTarget.material = e.visual.baseFlashMat;
+          }
+          if (e.visual.ringMesh) e.visual.ringMesh.material = sharedAssets.stalkerCoreMat;
+          e.attackCd = cfg.fireCooldownMin + Math.random() * (cfg.fireCooldownMax - cfg.fireCooldownMin);
+          // Fire dodgeable red energy bolt toward player's current position at moment of firing
+          spawnEnemyOrb(e.x, e.y, e.z, target.x, targetChestY, target.z, cfg.boltSpeed, cfg.boltDamage, 'stalker');
+        }
+      } else {
+        if (e.visual.flashTimer <= 0) {
+          e.visual.flashTarget.material = e.visual.baseFlashMat;
+        }
+        if (e.visual.ringMesh) e.visual.ringMesh.material = sharedAssets.stalkerCoreMat;
+
+        if (e.attackCd <= 0 && horizDist <= 28 && los) {
+          e.telegraphing = true;
+          e.telegraphTimer = cfg.telegraphDuration;
+        }
       }
 
       e.visual.root.position.set(e.x, e.y, e.z);
-      e.visual.root.rotation.y = e.yaw + timeSec * 1.5;
+      e.visual.root.rotation.y = e.yaw;
+      const lateralDot = moveX * perpX + moveZ * perpZ;
+      const targetBank = Math.max(-0.34, Math.min(0.34, -lateralDot * 0.045));
+      e.visual.root.rotation.z += (targetBank - e.visual.root.rotation.z) * Math.min(1, dt * 8);
+      if (e.visual.rotorMeshes) {
+        for (const r of e.visual.rotorMeshes) r.rotation.z += dt * 18;
+      }
     } else if (e.type === 'tripod') {
-      const eyeY = e.y + 2.05;
+      const eyeY = e.y + 1.72;
+      const muzzleX = e.x - Math.sin(e.yaw) * 1.36;
+      const muzzleZ = e.z - Math.cos(e.yaw) * 1.36;
       const targetChestY = target.y + 1.25;
-      const los = hasLineOfSight(e.x, eyeY, e.z, target.x, targetChestY, target.z);
+      const los = hasLineOfSight(muzzleX, eyeY, muzzleZ, target.x, targetChestY, target.z);
 
       if (e.locking) {
         e.lockTimer -= dt;
@@ -1265,16 +1517,19 @@ function updateEnemiesOnHost(dt, timeSec) {
         } else if (e.lockTimer <= 0) {
           e.locking = false;
           e.attackCd = cfg.fireCooldown;
-          spawnEnemyOrb(e.x, eyeY, e.z, target.x, targetChestY, target.z, cfg.orbSpeed, cfg.orbDamage, 'tripod');
+          spawnEnemyOrb(muzzleX, eyeY, muzzleZ, target.x, targetChestY, target.z, cfg.orbSpeed, cfg.orbDamage, 'tripod');
         }
       } else {
-        // Maintain mid-range distance
+        // Maintain mid-range distance + separation
         if (horizDist > cfg.preferredMaxDist || !los) {
-          e.x += dirX * cfg.speed * dt;
-          e.z += dirZ * cfg.speed * dt;
+          e.x += (dirX * cfg.speed + sepX * 3.2) * dt;
+          e.z += (dirZ * cfg.speed + sepZ * 3.2) * dt;
         } else if (horizDist < cfg.preferredMinDist) {
-          e.x -= dirX * cfg.speed * 0.7 * dt;
-          e.z -= dirZ * cfg.speed * 0.7 * dt;
+          e.x += (-dirX * cfg.speed * 0.7 + sepX * 3.2) * dt;
+          e.z += (-dirZ * cfg.speed * 0.7 + sepZ * 3.2) * dt;
+        } else {
+          e.x += sepX * 3.2 * dt;
+          e.z += sepZ * 3.2 * dt;
         }
 
         const posTmp = { x: e.x, y: e.y, z: e.z };
@@ -1301,11 +1556,14 @@ function updateEnemiesOnHost(dt, timeSec) {
 
       e.visual.root.position.set(e.x, e.y, e.z);
       e.visual.root.rotation.y = e.yaw;
+      if (e.visual.gyroMesh) {
+        e.visual.gyroMesh.rotation.y += dt * 3.6;
+      }
       if (e.visual.lockLine) {
         e.visual.lockLine.visible = e.locking;
         if (e.locking) {
           const posAttr = e.visual.lockLine.geometry.attributes.position;
-          posAttr.setXYZ(0, e.x, e.y + 2.05, e.z);
+          posAttr.setXYZ(0, muzzleX, eyeY, muzzleZ);
           posAttr.setXYZ(1, e.lockX, e.lockY, e.lockZ);
           posAttr.needsUpdate = true;
         }
@@ -1313,8 +1571,8 @@ function updateEnemiesOnHost(dt, timeSec) {
     } else {
       // Juggernaut Mech or Warden Prime Boss
       const isBoss = e.type === 'warden';
-      e.x += dirX * cfg.speed * dt;
-      e.z += dirZ * cfg.speed * dt;
+      e.x += (dirX * cfg.speed + sepX * 2.0) * dt;
+      e.z += (dirZ * cfg.speed + sepZ * 2.0) * dt;
 
       const posTmp = { x: e.x, y: e.y, z: e.z };
       arena.resolveHorizontalCollision(posTmp, cfg.radius, cfg.hitHeight);
@@ -1329,28 +1587,51 @@ function updateEnemiesOnHost(dt, timeSec) {
         e.vy = 0;
       }
 
-      const gunY = e.y + (isBoss ? 3.85 : 1.85);
+      const gunY = e.y + (isBoss ? 6.1 : 1.85);
       const targetY = target.y + 1.25;
       const meleeDist = isBoss ? 3.2 : 2.35;
-      const fireRange = isBoss ? 36 : 28;
+      const fireRange = isBoss ? 40 : 28;
       if (horizDist <= meleeDist && e.attackCd <= 0) {
         e.attackCd = 1.2;
         applyDamageToPlayer(target, cfg.meleeDamage);
+      } else if (isBoss) {
+        // Boss shoulder cannons: telegraphed dodgeable energy wave fan
+        if (e.telegraphing) {
+          e.telegraphTimer -= dt;
+          if (e.telegraphTimer <= 0) {
+            e.telegraphing = false;
+            e.attackCd = cfg.fireCooldown;
+            const rx = Math.cos(e.yaw);
+            const rz = -Math.sin(e.yaw);
+            const aimYaw = Math.atan2(-(target.x - e.x), -(target.z - e.z));
+            const fanAngles = [-0.34, -0.17, 0, 0.17, 0.34];
+            for (const offset of fanAngles) {
+              const ang = aimYaw + offset;
+              const side = offset <= 0 ? -1 : 1;
+              const sx = e.x + rx * side * 2.45;
+              const sz = e.z + rz * side * 2.45;
+              const tx = sx - Math.sin(ang) * 18;
+              const tz = sz - Math.cos(ang) * 18;
+              spawnEnemyOrb(sx, gunY, sz, tx, targetY, tz, cfg.orbSpeed, cfg.orbDamage, 'warden');
+            }
+          }
+        } else if (
+          horizDist <= fireRange &&
+          e.attackCd <= 0 &&
+          hasLineOfSight(e.x, gunY, e.z, target.x, targetY, target.z)
+        ) {
+          e.telegraphing = true;
+          e.telegraphTimer = cfg.telegraphDuration || 0.55;
+          audio.playRadioBeep(false);
+          effects.spawnExplosion(e.x, gunY, e.z, 'red', 6, 4);
+        }
       } else if (
         horizDist <= fireRange &&
         e.attackCd <= 0 &&
         hasLineOfSight(e.x, gunY, e.z, target.x, targetY, target.z)
       ) {
         e.attackCd = cfg.fireCooldown;
-        if (isBoss) {
-          // Dual plasma burst from left & right arm cannons
-          const rx = Math.cos(e.yaw);
-          const rz = -Math.sin(e.yaw);
-          spawnEnemyOrb(e.x - rx * 2.1, gunY, e.z - rz * 2.1, target.x, targetY, target.z, cfg.orbSpeed, cfg.orbDamage, 'warden');
-          spawnEnemyOrb(e.x + rx * 2.1, gunY, e.z + rz * 2.1, target.x, targetY, target.z, cfg.orbSpeed, cfg.orbDamage, 'warden');
-        } else {
-          spawnEnemyOrb(e.x, gunY, e.z, target.x, targetY, target.z, cfg.orbSpeed, cfg.orbDamage, 'jug');
-        }
+        spawnEnemyOrb(e.x, gunY, e.z, target.x, targetY, target.z, cfg.orbSpeed, cfg.orbDamage, 'jug');
       }
 
       e.visual.root.position.set(e.x, e.y, e.z);
@@ -1400,7 +1681,12 @@ function updateOrbsOnHost(dt) {
     hostRaycaster.far = stepLen + 0.25;
     const hits = hostRaycaster.intersectObjects(arena.raycastTargets, false);
     if (hits.length > 0) {
-      const sparkColor = o.kind === 'warden' ? 'red' : o.kind === 'jug' ? 'orange' : 'purple';
+      const sparkColor =
+        o.kind === 'warden' || o.kind === 'stalker'
+          ? 'red'
+          : o.kind === 'jug'
+            ? 'orange'
+            : 'purple';
       emitEvent({ k: 'spark', x: +o.x.toFixed(2), y: +o.y.toFixed(2), z: +o.z.toFixed(2), c: sparkColor });
       sim.orbs.splice(i, 1);
       continue;
@@ -1475,8 +1761,8 @@ function triggerGameOverOnHost() {
   showGameOverModal(sim.wave, sim.players.host.name, sim.players.host.kills, sim.players.client.name, sim.players.client.kills);
 }
 
-function spawnCenterWeaponCrate() {
-  const crateWeapon = CRATE_WEAPON_IDS[Math.floor(Math.random() * CRATE_WEAPON_IDS.length)];
+function spawnCenterWeaponCrate(forcedWeaponId = null) {
+  const crateWeapon = forcedWeaponId || CRATE_WEAPON_IDS[Math.floor(Math.random() * CRATE_WEAPON_IDS.length)];
   sim.crate.active = true;
   sim.crate.x = 0;
   sim.crate.y = ARENA.PLATFORM_HEIGHT;
@@ -1583,17 +1869,38 @@ function startStoryCampaign() {
   el.hudEnemiesLabel.textContent = 'HOSTILES';
 
   el.roleBadge.textContent = 'SOLO CAMPAIGN // STORY MODE';
-  el.promptTitle.textContent = 'CHAPTER 1: BREACH';
-  el.promptSubtitle.textContent = 'Click below to lock cursor and engage.';
+  el.promptTitle.textContent = 'STAGE 1: AMBUSH';
+  el.promptSubtitle.textContent = 'Click anywhere to lock cursor and engage.';
   el.btnEngage.textContent = 'CLICK TO PLAY';
   el.pointerOverlay.classList.remove('hidden');
 
   initStoryChapter(0);
 }
 
+function spawnStoryBarrels(onlyCenter = false) {
+  clearStoryBarrels();
+  STORY_BARREL_SPOTS.forEach((spot, idx) => {
+    if (onlyCenter && !spot.stage1Center) return;
+    const bid = idx + 1;
+    const visual = createExplosiveBarrelVisual(bid, spot.x, spot.y, spot.z);
+    scene.add(visual.root);
+    story.barrels.set(bid, {
+      id: bid,
+      x: spot.x,
+      y: spot.y,
+      z: spot.z,
+      hp: BARREL.HP,
+      exploded: false,
+      visual,
+    });
+  });
+  rebuildBarrelHitMeshes();
+}
+
 function initStoryChapter(index) {
   clearAllEnemies(sim.enemies);
   clearStoryTerminals();
+  clearStoryBarrels();
   sim.enemyHitMeshes.length = 0;
   sim.orbs.length = 0;
   effects.syncOrbs([]);
@@ -1604,19 +1911,29 @@ function initStoryChapter(index) {
   story.chapterIndex = index;
   story.chapterKills = 0;
   story.chapterSpawned = 0;
-  story.spawnTimer = 0.4;
-  story.heavyTimer = 11.0;
-  story.crateTimer = 16.0;
-  story.surviveTimer = STORY_CHAPTERS[index].surviveSeconds || 60.0;
+  story.spawnTimer = 0.25;
+  story.heavyTimer = 10.0;
+  story.crateTimer = 15.0;
+  story.surviveTimer = STORY_CHAPTERS[index].surviveSeconds || 45.0;
   story.transitionTimer = 0;
   story.bossId = null;
 
   const ch = STORY_CHAPTERS[index];
-  el.storyChapterTitle.textContent = `CH ${ch.id} // ${ch.name}`;
+  el.storyChapterTitle.textContent = `STAGE ${ch.id} // ${ch.name}`;
   el.bossHpBox.classList.toggle('hidden', index !== 3);
 
-  if (index === 1) {
-    // Chapter 2: Spawn 3 glowing red Data Terminals
+  // Spawn explosive red barrels in every stage
+  spawnStoryBarrels(false);
+
+  if (index === 0) {
+    // Stage 1: AMBUSH — Immediate action with 8 fast Hover-Stalkers + 2 center barrels
+    for (let i = 0; i < 6; i++) {
+      spawnEnemyOnHost('stalker');
+      story.chapterSpawned++;
+    }
+    story.spawnTimer = 1.4;
+  } else if (index === 1) {
+    // Stage 2: OVERRIDE — 3 shielded Data Cores guarded by laser-aiming Sentinel Tripods
     STORY_TERMINAL_SPOTS.forEach((spot, i) => {
       const tid = i + 1;
       const visual = createDataTerminalVisual(tid, spot.x, spot.y, spot.z);
@@ -1633,18 +1950,25 @@ function initStoryChapter(index) {
       });
       for (const m of visual.hitMeshes) story.terminalHitMeshes.push(m);
     });
+    spawnEnemyOnHost('tripod');
+    spawnEnemyOnHost('tripod');
+    story.spawnTimer = 2.8;
   } else if (index === 2) {
-    // Chapter 3: Drop an initial Weapon Crate in center for the 60s ambush
-    spawnCenterWeaponCrate();
+    // Stage 3: REACTOR HOLD — 45s survival hold + immediate PIERCING RAILGUN crate in center
+    spawnCenterWeaponCrate('PIERCING_RAILGUN');
+    spawnEnemyOnHost('stalker');
+    spawnEnemyOnHost('stalker');
+    spawnEnemyOnHost('tripod');
+    story.spawnTimer = 1.6;
   } else if (index === 3) {
-    // Chapter 4: Spawn WARDEN PRIME Boss
+    // Stage 4: BOSS: WARDEN PRIME
     story.bossId = spawnEnemyOnHost('warden', { x: 0, z: -21 });
-    spawnCenterWeaponCrate();
+    spawnCenterWeaponCrate('RAPID_RIFLE');
   }
 
   matchPhase = 'playing';
   startRadioComms(ch.comms);
-  showBanner(`CHAPTER ${ch.id}: ${ch.name}`, 2.5);
+  showBanner(`STAGE ${ch.id}: ${ch.name}`, 2.4);
 }
 
 function retryCurrentStoryChapter() {
@@ -1663,6 +1987,7 @@ function completeCurrentStoryChapter() {
   const ch = STORY_CHAPTERS[story.chapterIndex];
   clearAllEnemies(sim.enemies);
   clearStoryTerminals();
+  clearStoryBarrels();
   sim.enemyHitMeshes.length = 0;
   sim.orbs.length = 0;
   effects.syncOrbs([]);
@@ -1677,8 +2002,8 @@ function completeCurrentStoryChapter() {
   const p = sim.players.host;
   p.hp = Math.min(PLAYER.MAX_HP, p.hp + STORY_CHAPTER_HEAL);
   audio.playRevive();
-  showBanner(`CHAPTER ${ch.id} COMPLETE! +${STORY_CHAPTER_HEAL} HP`, 2.6);
-  story.transitionTimer = 2.6;
+  showBanner(`STAGE ${ch.id} COMPLETE! +${STORY_CHAPTER_HEAL} HP`, 2.5);
+  story.transitionTimer = 2.4;
 }
 
 function triggerStoryMissionFailed() {
@@ -1725,6 +2050,16 @@ function updateStoryMode(dt) {
   story.totalTime += dt;
   updateCratePickup(dt);
 
+  // Update explosive barrel hit-flash recovery
+  for (const b of story.barrels.values()) {
+    if (!b.exploded && b.visual.flashTimer > 0) {
+      b.visual.flashTimer -= dt;
+      if (b.visual.flashTimer <= 0) {
+        b.visual.body.material = sharedAssets.barrelRedMat;
+      }
+    }
+  }
+
   if (story.transitionTimer > 0) {
     story.transitionTimer -= dt;
     if (story.transitionTimer <= 0) {
@@ -1735,26 +2070,30 @@ function updateStoryMode(dt) {
 
   const chIdx = story.chapterIndex;
   if (chIdx === 0) {
-    // Chapter 1: Clear 12 Hover-Stalkers
+    // Stage 1: AMBUSH — 8 Hover-Stalkers + explosive center barrels
     const target = STORY_CHAPTERS[0].targetKills;
     if (story.chapterKills >= target) {
       completeCurrentStoryChapter();
       return;
     }
-    if (story.chapterSpawned < target && sim.enemies.size < 5) {
+    if (story.chapterSpawned < target && sim.enemies.size < 8) {
       story.spawnTimer -= dt;
       if (story.spawnTimer <= 0) {
         spawnEnemyOnHost('stalker');
         story.chapterSpawned++;
-        story.spawnTimer = 0.85;
+        story.spawnTimer = 0.65;
       }
     }
     el.storyObjectiveText.textContent = `Hover-Stalkers Cleared: ${story.chapterKills} / ${target}`;
   } else if (chIdx === 1) {
-    // Chapter 2: Destroy 3 Data Terminals while fending off Stalkers & Tripods
+    // Stage 2: OVERRIDE — 3 shielded Data Cores guarded by Sentinel Tripods
     let destroyedCount = 0;
     for (const t of story.terminals.values()) {
-      t.visual.beacon.rotation.y += dt * 2.5;
+      t.visual.beacon.rotation.y += dt * 2.8;
+      if (!t.destroyed) {
+        t.visual.screen.rotation.y += dt * 3.2;
+        t.visual.screen.rotation.x += dt * 1.4;
+      }
       if (t.visual.flashTimer > 0) {
         t.visual.flashTimer -= dt;
         if (t.visual.flashTimer <= 0) {
@@ -1763,7 +2102,7 @@ function updateStoryMode(dt) {
       }
       if (t.destroyed) destroyedCount++;
     }
-    el.storyObjectiveText.textContent = `Data Terminals Destroyed: ${destroyedCount} / ${story.terminals.size}`;
+    el.storyObjectiveText.textContent = `Data Cores Shattered: ${destroyedCount} / ${story.terminals.size}`;
 
     if (destroyedCount >= story.terminals.size) {
       completeCurrentStoryChapter();
@@ -1773,15 +2112,15 @@ function updateStoryMode(dt) {
     if (sim.enemies.size < 5) {
       story.spawnTimer -= dt;
       if (story.spawnTimer <= 0) {
-        const type = Math.random() < 0.35 ? 'tripod' : 'stalker';
+        const type = Math.random() < 0.7 ? 'tripod' : 'stalker';
         spawnEnemyOnHost(type);
         story.spawnTimer = 2.6;
       }
     }
   } else if (chIdx === 2) {
-    // Chapter 3: Survive 60s ambush while heavy waves + Weapon Crates spawn
+    // Stage 3: REACTOR HOLD — 45s survival hold with PIERCING RAILGUN crate
     story.surviveTimer = Math.max(0, story.surviveTimer - dt);
-    el.storyObjectiveText.textContent = `Reactor Reboot Countdown: ${story.surviveTimer.toFixed(1)}s`;
+    el.storyObjectiveText.textContent = `Reactor Hold Countdown: ${story.surviveTimer.toFixed(1)}s`;
 
     if (story.surviveTimer <= 0) {
       completeCurrentStoryChapter();
@@ -1792,27 +2131,27 @@ function updateStoryMode(dt) {
       story.spawnTimer -= dt;
       if (story.spawnTimer <= 0) {
         const roll = Math.random();
-        const type = roll < 0.55 ? 'stalker' : 'tripod';
+        const type = roll < 0.6 ? 'stalker' : 'tripod';
         spawnEnemyOnHost(type);
-        story.spawnTimer = 1.75;
+        story.spawnTimer = 1.45;
       }
     }
     story.heavyTimer -= dt;
     if (story.heavyTimer <= 0 && sim.enemies.size < 7) {
       spawnEnemyOnHost('juggernaut');
-      story.heavyTimer = 15.0;
+      story.heavyTimer = 14.0;
     }
 
     if (!sim.crate.active) {
       story.crateTimer -= dt;
       if (story.crateTimer <= 0) {
-        spawnCenterWeaponCrate();
-        showBanner('WEAPON CRATE DROPPED IN CENTER!', 2.2);
-        story.crateTimer = 17.0;
+        spawnCenterWeaponCrate('PIERCING_RAILGUN');
+        showBanner('PIERCING RAILGUN CRATE READY IN CENTER!', 2.2);
+        story.crateTimer = 15.0;
       }
     }
   } else if (chIdx === 3) {
-    // Chapter 4: Defeat WARDEN PRIME Boss
+    // Stage 4: BOSS: WARDEN PRIME
     const boss = story.bossId ? sim.enemies.get(story.bossId) : null;
     if (!boss) {
       el.bossHpBox.classList.add('hidden');
@@ -1822,7 +2161,7 @@ function updateStoryMode(dt) {
     const bossPct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
     el.bossHpFill.style.width = `${bossPct}%`;
     el.bossHpText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
-    el.storyObjectiveText.textContent = 'Defeat WARDEN PRIME — Target Chest Core';
+    el.storyObjectiveText.textContent = 'Defeat WARDEN PRIME — Aim for Glowing Chest Core (2.5x CRIT)';
 
     if (sim.enemies.size < 3) {
       story.spawnTimer -= dt;
@@ -1836,7 +2175,7 @@ function updateStoryMode(dt) {
       if (story.crateTimer <= 0) {
         spawnCenterWeaponCrate();
         showBanner('WEAPON CRATE DROPPED IN CENTER!', 2.2);
-        story.crateTimer = 20.0;
+        story.crateTimer = 18.0;
       }
     }
   }
@@ -1896,7 +2235,9 @@ function handleLocalEvent(ev) {
       break;
     }
     case 'boom': {
-      effects.spawnExplosion(ev.x, ev.y, ev.z, ev.c, ev.big ? 18 : 10, ev.big ? 11 : 8);
+      // Bright orange + cyan particle bursts on enemy explosion
+      effects.spawnExplosion(ev.x, ev.y, ev.z, 'orange', ev.big ? 16 : 9, ev.big ? 12 : 9);
+      effects.spawnExplosion(ev.x, ev.y, ev.z, 'cyan', ev.big ? 12 : 7, ev.big ? 10 : 8);
       audio.playExplosion(ev.big);
       break;
     }
@@ -1986,7 +2327,7 @@ function sendSnapshotFromHost() {
       +e.y.toFixed(2),
       +e.z.toFixed(2),
       +e.yaw.toFixed(2),
-      e.locking ? 1 : 0,
+      (e.locking || e.telegraphing) ? 1 : 0,
       +e.lockX.toFixed(2),
       +e.lockY.toFixed(2),
       +e.lockZ.toFixed(2),
@@ -1997,7 +2338,7 @@ function sendSnapshotFromHost() {
     +o.x.toFixed(2),
     +o.y.toFixed(2),
     +o.z.toFixed(2),
-    o.kind === 'jug' ? 1 : 0,
+    o.kind === 'stalker' ? 2 : o.kind === 'jug' ? 1 : 0,
   ]);
 
   net.send({
@@ -2070,7 +2411,7 @@ function applySnapshotOnClient(snap) {
     x: arr[0],
     y: arr[1],
     z: arr[2],
-    kind: arr[3] === 1 ? 'jug' : 'tripod',
+    kind: arr[3] === 2 ? 'stalker' : arr[3] === 1 ? 'jug' : 'tripod',
   }));
 
   if (snap.cr) {
@@ -2183,8 +2524,14 @@ function animate(now) {
   const dt = Math.min(NETWORK.MAX_SIM_DT, Math.max(0.001, rawDt));
   const timeSec = now * 0.001;
 
-  // UI Timers
+  // UI Timers & Arena Dust Motes
+  arena.updateAtmosphere(dt);
   updateRadioComms(dt);
+  if (cameraShake > 0) {
+    cameraShake = Math.max(0, cameraShake - dt * 1.4);
+  }
+  const targetTilt = pointerLocked ? ((keys.a ? 1 : 0) - (keys.d ? 1 : 0)) * 0.032 : 0;
+  strafeTilt += (targetTilt - strafeTilt) * Math.min(1, dt * 12);
   if (bannerTimer > 0) {
     bannerTimer -= dt;
     if (bannerTimer <= 0) el.hudBanner.classList.add('hidden');
@@ -2218,8 +2565,17 @@ function animate(now) {
       updateStoryMode(dt);
 
       const lp = sim.players.host;
-      camera.position.set(lp.x, lp.y + PLAYER.EYE_HEIGHT, lp.z);
-      camera.rotation.set(localLook.pitch, localLook.yaw, 0);
+      const slideDip = lp.dashTimer > 0 ? -0.28 : 0;
+      const shakeX = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 0.6 : 0;
+      const shakeY = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 0.6 : 0;
+      camera.position.set(lp.x + shakeX, lp.y + PLAYER.EYE_HEIGHT + slideDip + shakeY, lp.z);
+      camera.rotation.set(localLook.pitch, localLook.yaw, strafeTilt);
+
+      const desiredFov = lp.dashTimer > 0 ? 81 : 75;
+      if (Math.abs(camera.fov - desiredFov) > 0.05) {
+        camera.fov += (desiredFov - camera.fov) * Math.min(1, dt * 14);
+        camera.updateProjectionMatrix();
+      }
 
       const moveSpeed = lp.grounded && (soloInput.mask & 15) ? PLAYER.SPEED : 0;
       const w = WEAPONS[lp.weaponId] || WEAPONS.PULSE_RIFLE;
@@ -2265,8 +2621,14 @@ function animate(now) {
       const ally = sim.players.client;
 
       const targetEyeY = lp.downed ? PLAYER.DOWNED_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
-      camera.position.set(lp.x, lp.y + targetEyeY, lp.z);
-      camera.rotation.set(localLook.pitch, localLook.yaw, 0);
+      const slideDip = !lp.downed && lp.dashTimer > 0 ? -0.28 : 0;
+      camera.position.set(lp.x, lp.y + targetEyeY + slideDip, lp.z);
+      camera.rotation.set(localLook.pitch, localLook.yaw, strafeTilt);
+      const desiredFov = !lp.downed && lp.dashTimer > 0 ? 81 : 75;
+      if (Math.abs(camera.fov - desiredFov) > 0.05) {
+        camera.fov += (desiredFov - camera.fov) * Math.min(1, dt * 14);
+        camera.updateProjectionMatrix();
+      }
 
       const moveSpeed = lp.grounded && (hostInput.mask & 15) ? PLAYER.SPEED : 0;
       const w = WEAPONS[lp.weaponId] || WEAPONS.PULSE_RIFLE;
@@ -2346,7 +2708,7 @@ function animate(now) {
 
       const eyeY = lp.downed ? PLAYER.DOWNED_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
       camera.position.set(clientPredictedPos.x, clientPredictedPos.y + eyeY, clientPredictedPos.z);
-      camera.rotation.set(localLook.pitch, localLook.yaw, 0);
+      camera.rotation.set(localLook.pitch, localLook.yaw, strafeTilt);
 
       const moveSpeed = pointerLocked && getInputMask() ? PLAYER.SPEED : 0;
       if (lp.reloading) {
@@ -2367,15 +2729,26 @@ function animate(now) {
         r.position.y += (e.y - r.position.y) * enemyAlpha;
         r.position.z += (e.z - r.position.z) * enemyAlpha;
         if (e.type === 'stalker') {
-          r.rotation.y = e.yaw + timeSec * 1.5;
+          r.rotation.y = e.yaw;
+          r.rotation.z = Math.sin(timeSec * 2.5 + e.id) * 0.14;
+          if (e.visual.rotorMeshes) {
+            for (const rot of e.visual.rotorMeshes) rot.rotation.z += dt * 18;
+          }
+          e.visual.flashTarget.material = e.locking ? sharedAssets.stalkerTelegraphMat : e.visual.baseFlashMat;
+          if (e.visual.ringMesh) {
+            e.visual.ringMesh.material = e.locking ? sharedAssets.flashMat : sharedAssets.stalkerCoreMat;
+          }
         } else {
           r.rotation.y = e.yaw;
+          if (e.visual.gyroMesh) {
+            e.visual.gyroMesh.rotation.y += dt * 3.6;
+          }
         }
         if (e.visual.lockLine) {
           e.visual.lockLine.visible = e.locking;
           if (e.locking) {
             const posAttr = e.visual.lockLine.geometry.attributes.position;
-            posAttr.setXYZ(0, r.position.x, r.position.y + 2.05, r.position.z);
+            posAttr.setXYZ(0, r.position.x - Math.sin(e.yaw) * 1.36, r.position.y + 1.72, r.position.z - Math.cos(e.yaw) * 1.36);
             posAttr.setXYZ(1, e.lockX, e.lockY, e.lockZ);
             posAttr.needsUpdate = true;
           }

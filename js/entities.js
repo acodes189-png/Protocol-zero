@@ -11,50 +11,84 @@ export function getSharedAssets() {
     // Hit flash
     flashMat: new THREE.MeshBasicMaterial({ color: 0xffffff }),
 
-    // Stalker
-    stalkerGeo: new THREE.OctahedronGeometry(0.62, 0),
-    stalkerRingGeo: new THREE.TorusGeometry(0.76, 0.05, 4, 8),
-    stalkerMat: new THREE.MeshLambertMaterial({ color: 0xe62042 }),
-    stalkerCoreMat: new THREE.MeshBasicMaterial({ color: 0xffd166 }),
+    // Stalker Quad-Thruster Recon Drone
+    stalkerChassisGeo: new THREE.BoxGeometry(0.68, 0.28, 0.88),
+    stalkerCowlGeo: new THREE.BoxGeometry(0.46, 0.14, 0.56),
+    stalkerWingGeo: new THREE.BoxGeometry(0.55, 0.08, 0.26),
+    stalkerPodGeo: new THREE.CylinderGeometry(0.14, 0.16, 0.18, 6),
+    stalkerRotorGeo: new THREE.TorusGeometry(0.24, 0.035, 4, 8),
+    stalkerLensGeo: new THREE.CylinderGeometry(0.11, 0.11, 0.1, 8),
+    stalkerMat: new THREE.MeshLambertMaterial({ color: 0x384152 }),
+    stalkerAccentMat: new THREE.MeshLambertMaterial({ color: 0xb91c1c }),
+    stalkerCoreMat: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+    stalkerRotorMat: new THREE.MeshBasicMaterial({ color: 0x94a3b8 }),
+    stalkerTelegraphMat: new THREE.MeshBasicMaterial({ color: 0xffb84d }),
 
-    // Tripod
-    tripodBodyGeo: new THREE.CylinderGeometry(0.45, 0.56, 0.85, 6),
-    tripodHeadGeo: new THREE.SphereGeometry(0.32, 8, 6),
-    tripodLegGeo: new THREE.BoxGeometry(0.14, 1.45, 0.14),
-    tripodMat: new THREE.MeshLambertMaterial({ color: 0x7b2cbf }),
-    tripodEyeMat: new THREE.MeshBasicMaterial({ color: 0xff355e }),
-    tripodLineMat: new THREE.LineBasicMaterial({ color: 0xff2244 }),
+    // Sentinel Tripod Walker
+    tripodBodyGeo: new THREE.CylinderGeometry(0.48, 0.6, 0.62, 8),
+    tripodGyroGeo: new THREE.OctahedronGeometry(0.28, 0),
+    tripodFinGeo: new THREE.BoxGeometry(0.08, 0.42, 0.48),
+    tripodBarrelGeo: new THREE.CylinderGeometry(0.065, 0.08, 1.15, 6),
+    tripodEmitterGeo: new THREE.CylinderGeometry(0.09, 0.09, 0.1, 8),
+    tripodHipGeo: new THREE.BoxGeometry(0.18, 0.68, 0.18),
+    tripodKneeGeo: new THREE.BoxGeometry(0.22, 0.22, 0.22),
+    tripodShinGeo: new THREE.BoxGeometry(0.14, 0.96, 0.14),
+    tripodFootGeo: new THREE.BoxGeometry(0.28, 0.1, 0.34),
+    tripodMat: new THREE.MeshLambertMaterial({ color: 0x4c1d95 }),
+    tripodTrimMat: new THREE.MeshLambertMaterial({ color: 0x334155 }),
+    tripodEyeMat: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+    tripodLineMat: new THREE.LineBasicMaterial({ color: 0xef4444 }),
 
-    // Juggernaut
-    jugTorsoGeo: new THREE.BoxGeometry(1.65, 1.45, 1.05),
-    jugHeadGeo: new THREE.BoxGeometry(0.62, 0.45, 0.55),
-    jugPauldronGeo: new THREE.BoxGeometry(0.55, 0.68, 0.92),
-    jugArmGeo: new THREE.BoxGeometry(0.34, 0.34, 1.15),
-    jugLegGeo: new THREE.BoxGeometry(0.52, 1.25, 0.58),
-    jugCoreGeo: new THREE.BoxGeometry(0.72, 0.54, 0.24),
-    jugMat: new THREE.MeshLambertMaterial({ color: 0xd96200 }),
-    jugDarkMat: new THREE.MeshLambertMaterial({ color: 0x2c3442 }),
-    jugCoreMat: new THREE.MeshBasicMaterial({ color: 0x00f5ff }),
+    // Juggernaut & Warden Prime Mech
+    jugTorsoGeo: new THREE.BoxGeometry(1.7, 1.35, 1.08),
+    jugChestPlateGeo: new THREE.BoxGeometry(1.55, 0.38, 0.22),
+    jugHeadGeo: new THREE.BoxGeometry(0.58, 0.42, 0.56),
+    jugVisorGeo: new THREE.BoxGeometry(0.44, 0.1, 0.06),
+    jugPauldronGeo: new THREE.BoxGeometry(0.62, 0.68, 0.98),
+    jugForearmGeo: new THREE.BoxGeometry(0.38, 0.38, 0.85),
+    jugRotaryGeo: new THREE.CylinderGeometry(0.13, 0.15, 0.82, 6),
+    jugMuzzleGeo: new THREE.CylinderGeometry(0.14, 0.14, 0.08, 8),
+    jugThighGeo: new THREE.BoxGeometry(0.48, 0.62, 0.52),
+    jugGreaveGeo: new THREE.BoxGeometry(0.58, 0.74, 0.62),
+    jugBootGeo: new THREE.BoxGeometry(0.64, 0.2, 0.78),
+    jugCavityGeo: new THREE.BoxGeometry(0.86, 0.62, 0.16),
+    jugCoreGeo: new THREE.BoxGeometry(0.68, 0.48, 0.18),
+    jugCageBarGeo: new THREE.BoxGeometry(0.86, 0.06, 0.06),
+    jugMat: new THREE.MeshLambertMaterial({ color: 0xc2410c }),
+    jugDarkMat: new THREE.MeshLambertMaterial({ color: 0x222834 }),
+    jugSteelMat: new THREE.MeshLambertMaterial({ color: 0x475569 }),
+    jugCoreMat: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
 
-    // Warden Prime Boss (dark crimson + gold)
-    wardenMat: new THREE.MeshLambertMaterial({ color: 0x7d0d20 }),
-    wardenGoldMat: new THREE.MeshLambertMaterial({ color: 0xd9a420 }),
+    // Warden Prime Boss (dark crimson + gold + shoulder cannons)
+    wardenMat: new THREE.MeshLambertMaterial({ color: 0x7f1d1d }),
+    wardenGoldMat: new THREE.MeshLambertMaterial({ color: 0xd97706 }),
+    wardenShoulderGeo: new THREE.BoxGeometry(0.44, 0.44, 1.05),
+    wardenCannonGlowMat: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
 
-    // Data Terminals (Chapter 2)
-    terminalBaseGeo: new THREE.BoxGeometry(0.85, 2.1, 0.85),
-    terminalScreenGeo: new THREE.BoxGeometry(0.92, 0.72, 0.92),
-    terminalBeaconGeo: new THREE.OctahedronGeometry(0.28, 0),
-    terminalBodyMat: new THREE.MeshLambertMaterial({ color: 0x1b2638 }),
+    // Shielded Data Cores (Stage 2)
+    corePedestalGeo: new THREE.BoxGeometry(1.12, 0.28, 1.12),
+    coreStrutGeo: new THREE.BoxGeometry(0.13, 1.9, 0.13),
+    coreCrystalGeo: new THREE.OctahedronGeometry(0.46, 0),
+    coreBeaconGeo: new THREE.OctahedronGeometry(0.24, 0),
+    terminalBodyMat: new THREE.MeshLambertMaterial({ color: 0x1a2536 }),
     terminalRedMat: new THREE.MeshBasicMaterial({ color: 0xff2a4b }),
     terminalGreenMat: new THREE.MeshBasicMaterial({ color: 0x22e58a }),
 
+    // Explosive Red Barrels
+    barrelBodyGeo: new THREE.CylinderGeometry(0.42, 0.42, 1.25, 10),
+    barrelBandGeo: new THREE.CylinderGeometry(0.435, 0.435, 0.22, 10),
+    barrelRimGeo: new THREE.CylinderGeometry(0.44, 0.44, 0.08, 10),
+    barrelRedMat: new THREE.MeshLambertMaterial({ color: 0xd91c2b }),
+    barrelBandMat: new THREE.MeshBasicMaterial({ color: 0xffd166 }),
+
     // Projectiles & FX
-    tracerGeo: new THREE.CylinderGeometry(0.03, 0.03, 1, 5),
-    railTracerGeo: new THREE.CylinderGeometry(0.085, 0.085, 1, 6),
+    tracerGeo: new THREE.CylinderGeometry(0.048, 0.048, 1, 5),
+    railTracerGeo: new THREE.CylinderGeometry(0.11, 0.11, 1, 6),
     orbGeo: new THREE.SphereGeometry(0.28, 8, 6),
     orbTripodMat: new THREE.MeshBasicMaterial({ color: 0xd946ef }),
     orbJugMat: new THREE.MeshBasicMaterial({ color: 0xff6b00 }),
     orbWardenMat: new THREE.MeshBasicMaterial({ color: 0xff2244 }),
+    orbStalkerMat: new THREE.MeshBasicMaterial({ color: 0xff2035 }),
     particleGeo: new THREE.BoxGeometry(0.18, 0.18, 0.18),
     particleMats: {
       red: new THREE.MeshBasicMaterial({ color: 0xff355e }),
@@ -72,7 +106,88 @@ export function getSharedAssets() {
   };
   shared.tracerGeo.rotateX(Math.PI / 2);
   shared.railTracerGeo.rotateX(Math.PI / 2);
+  shared.stalkerRotorGeo.rotateX(Math.PI / 2);
+  shared.stalkerLensGeo.rotateX(Math.PI / 2);
+  shared.tripodBarrelGeo.rotateX(Math.PI / 2);
+  shared.tripodEmitterGeo.rotateX(Math.PI / 2);
+  shared.jugRotaryGeo.rotateX(Math.PI / 2);
+  shared.jugMuzzleGeo.rotateX(Math.PI / 2);
   return shared;
+}
+
+function buildTacticalCarbine(bodyMat, darkMat, steelMat, accentMat, reticleMat) {
+  const group = new THREE.Group();
+
+  // Bullpup / Carbine receiver & buttpad
+  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.1, 0.42), bodyMat);
+  const buttpad = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.13, 0.08), darkMat);
+  buttpad.position.set(0, -0.02, 0.22);
+
+  // Pistol grip & angled foregrip
+  const pistolGrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.11, 0.055), darkMat);
+  pistolGrip.position.set(0, -0.09, 0.04);
+  pistolGrip.rotation.x = 0.25;
+
+  const foregrip = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.085, 0.045), darkMat);
+  foregrip.position.set(0, -0.075, -0.24);
+  foregrip.rotation.x = -0.35;
+
+  // Box magazine
+  const magazine = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.13, 0.075), steelMat);
+  magazine.position.set(0, -0.1, 0.13);
+  magazine.rotation.x = 0.14;
+
+  // Vented barrel shroud + fluted barrel + muzzle brake
+  const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.068, 0.26), darkMat);
+  shroud.position.set(0, 0.022, -0.26);
+  const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.24), steelMat);
+  barrel.position.set(0, 0.022, -0.44);
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.055), darkMat);
+  muzzle.position.set(0, 0.022, -0.56);
+
+  // Accent status strip along shroud
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.014, 0.22), accentMat);
+  strip.position.set(0, 0.026, -0.25);
+
+  // Top Picatinny rail
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.016, 0.44), steelMat);
+  rail.position.set(0, 0.062, -0.08);
+
+  // Holographic reflex sight frame + tiny glowing green reticle dot
+  const opticBase = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.014, 0.09), darkMat);
+  opticBase.position.set(0, 0.076, -0.03);
+  const opticLeft = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.038, 0.07), darkMat);
+  opticLeft.position.set(-0.02, 0.1, -0.03);
+  const opticRight = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.038, 0.07), darkMat);
+  opticRight.position.set(0.02, 0.1, -0.03);
+  const opticTop = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.008, 0.07), darkMat);
+  opticTop.position.set(0, 0.12, -0.03);
+  const reticleDot = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.005, 0.005), reticleMat);
+  reticleDot.position.set(0, 0.1, -0.03);
+
+  // Animated bolt/slide on right side of receiver
+  const boltSlide = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.028, 0.11), steelMat);
+  boltSlide.position.set(0.04, 0.025, -0.04);
+
+  group.add(
+    receiver,
+    buttpad,
+    pistolGrip,
+    foregrip,
+    magazine,
+    shroud,
+    barrel,
+    muzzle,
+    strip,
+    rail,
+    opticBase,
+    opticLeft,
+    opticRight,
+    opticTop,
+    reticleDot,
+    boltSlide
+  );
+  return { group, boltSlide };
 }
 
 export class WeaponViewmodel {
@@ -82,33 +197,28 @@ export class WeaponViewmodel {
     this.root.add(this.gun);
     camera.add(this.root);
 
-    this.basePos = new THREE.Vector3(0.28, -0.24, -0.46);
+    this.basePos = new THREE.Vector3(0.27, -0.23, -0.44);
     this.gun.position.copy(this.basePos);
 
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1c2533 });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x101620 });
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1e2530 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x10141b });
+    const steelMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const reticleMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
     this.accentMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, 0.44), bodyMat);
-    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.28), darkMat);
-    barrel.position.set(0, 0.015, -0.3);
-    const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.34), darkMat);
-    shroud.position.set(0, 0.06, -0.05);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.018, 0.34), this.accentMat);
-    strip.position.set(0, 0.032, -0.08);
-    const optic = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.08), darkMat);
-    optic.position.set(0, 0.095, 0.04);
-
-    this.gun.add(receiver, barrel, shroud, strip, optic);
+    const carbine = buildTacticalCarbine(bodyMat, darkMat, steelMat, this.accentMat, reticleMat);
+    this.gun.add(carbine.group);
+    this.boltSlide = carbine.boltSlide;
+    this.boltBaseZ = -0.04;
 
     // Muzzle flash
     const flashMat = new THREE.MeshBasicMaterial({
-      color: 0xfff08a,
+      color: 0xfef08a,
       transparent: true,
       opacity: 0.9,
     });
-    this.muzzleFlash = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), flashMat);
-    this.muzzleFlash.position.set(0, 0.015, -0.48);
+    this.muzzleFlash = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), flashMat);
+    this.muzzleFlash.position.set(0, 0.022, -0.6);
     this.muzzleFlash.visible = false;
     this.gun.add(this.muzzleFlash);
 
@@ -117,12 +227,17 @@ export class WeaponViewmodel {
     this.flashTimer = 0;
   }
 
+  getWorldMuzzlePos(outVec) {
+    this.muzzleFlash.updateWorldMatrix(true, false);
+    return this.muzzleFlash.getWorldPosition(outVec);
+  }
+
   triggerShot(colorHex) {
     this.recoil = 1.0;
     this.flashTimer = 0.045;
     this.muzzleFlash.visible = true;
     this.muzzleFlash.rotation.z = Math.random() * Math.PI;
-    this.muzzleFlash.material.color.setHex(colorHex || 0xfff08a);
+    this.muzzleFlash.material.color.setHex(colorHex || 0xfef08a);
   }
 
   update(dt, moveSpeed, grounded, reloading, reloadProgress, weaponColorHex, hidden = false) {
@@ -136,7 +251,10 @@ export class WeaponViewmodel {
       if (this.flashTimer <= 0) this.muzzleFlash.visible = false;
     }
 
-    this.recoil = Math.max(0, this.recoil - dt * 8.5);
+    this.recoil = Math.max(0, this.recoil - dt * 9.0);
+    if (this.boltSlide) {
+      this.boltSlide.position.z = this.boltBaseZ + this.recoil * 0.075;
+    }
 
     if (grounded && moveSpeed > 0.4) {
       this.bobTimer += dt * (7.5 + moveSpeed * 0.35);
@@ -144,17 +262,17 @@ export class WeaponViewmodel {
       this.bobTimer += dt * 1.4;
     }
 
-    const bobScale = grounded && moveSpeed > 0.4 ? 0.014 : 0.0025;
+    const bobScale = grounded && moveSpeed > 0.4 ? 0.013 : 0.002;
     const bobX = Math.cos(this.bobTimer) * bobScale;
     const bobY = Math.abs(Math.sin(this.bobTimer)) * bobScale * 1.2;
 
     this.gun.position.set(
       this.basePos.x + bobX,
       this.basePos.y - bobY,
-      this.basePos.z + this.recoil * 0.065
+      this.basePos.z + this.recoil * 0.06
     );
 
-    let targetPitch = this.recoil * 0.14;
+    let targetPitch = this.recoil * 0.12;
     let targetRoll = 0;
     if (reloading) {
       const wave = Math.sin(reloadProgress * Math.PI);
@@ -172,14 +290,14 @@ function makeNameSprite(name, accentCss) {
   const ctx = canvas.getContext('2d');
 
   ctx.clearRect(0, 0, 256, 64);
-  ctx.fillStyle = 'rgba(6, 12, 22, 0.72)';
+  ctx.fillStyle = '#0f1216';
   ctx.fillRect(16, 12, 224, 40);
   ctx.strokeStyle = accentCss;
   ctx.lineWidth = 3;
   ctx.strokeRect(16, 12, 224, 40);
 
-  ctx.fillStyle = '#e6f4ff';
-  ctx.font = 'bold 24px Consolas, monospace';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 23px Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText((name || 'ALLY').slice(0, 14), 128, 33);
@@ -196,60 +314,85 @@ export class TeammateAvatar {
     this.root = new THREE.Group();
     scene.add(this.root);
 
-    const accentHex = isHostTeammate ? 0x00f0ff : 0xff7b00;
-    const accentCss = isHostTeammate ? '#00f0ff' : '#ff7b00';
+    const accentHex = isHostTeammate ? 0x38bdf8 : 0xf59e0b;
+    const accentCss = isHostTeammate ? '#38bdf8' : '#f59e0b';
 
-    const armorMat = new THREE.MeshLambertMaterial({ color: 0x253245 });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x141b26 });
+    const armorMat = new THREE.MeshLambertMaterial({ color: 0x26303d });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x13171f });
+    const steelMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
     const accentMat = new THREE.MeshBasicMaterial({ color: accentHex });
+    const reticleMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
 
     this.bodyPivot = new THREE.Group();
     this.root.add(this.bodyPivot);
 
-    // Legs
-    const legGeo = new THREE.BoxGeometry(0.24, 0.78, 0.26);
-    this.leftLegPivot = new THREE.Group();
-    this.leftLegPivot.position.set(-0.17, 0.78, 0);
-    const leftLeg = new THREE.Mesh(legGeo, darkMat);
-    leftLeg.position.y = -0.39;
-    this.leftLegPivot.add(leftLeg);
+    // Articulated Legs with Knee Guards & Boots
+    const thighGeo = new THREE.BoxGeometry(0.22, 0.42, 0.24);
+    const shinGeo = new THREE.BoxGeometry(0.2, 0.4, 0.22);
+    const bootGeo = new THREE.BoxGeometry(0.23, 0.12, 0.3);
 
-    this.rightLegPivot = new THREE.Group();
-    this.rightLegPivot.position.set(0.17, 0.78, 0);
-    const rightLeg = new THREE.Mesh(legGeo, darkMat);
-    rightLeg.position.y = -0.39;
-    this.rightLegPivot.add(rightLeg);
+    const buildLeg = (xOff) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(xOff, 0.84, 0);
+      const thigh = new THREE.Mesh(thighGeo, armorMat);
+      thigh.position.y = -0.21;
+      const shin = new THREE.Mesh(shinGeo, darkMat);
+      shin.position.y = -0.58;
+      const boot = new THREE.Mesh(bootGeo, steelMat);
+      boot.position.set(0, -0.78, -0.03);
+      pivot.add(thigh, shin, boot);
+      return pivot;
+    };
 
+    this.leftLegPivot = buildLeg(-0.17);
+    this.rightLegPivot = buildLeg(0.17);
     this.bodyPivot.add(this.leftLegPivot, this.rightLegPivot);
 
-    // Torso & Backpack
+    // Chest Rig, Pouches, Shoulder Pads & Backpack
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.36), armorMat);
-    torso.position.y = 1.15;
-    const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.38), accentMat);
-    chestStripe.position.y = 1.24;
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.18), darkMat);
-    pack.position.set(0, 1.18, 0.25);
-    this.bodyPivot.add(torso, chestStripe, pack);
+    torso.position.y = 1.2;
+    const chestRig = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.38, 0.4), darkMat);
+    chestRig.position.y = 1.24;
+    const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.42), accentMat);
+    chestStripe.position.y = 1.32;
+    const pouchL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.1), steelMat);
+    pouchL.position.set(-0.16, 1.06, -0.21);
+    const pouchR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.1), steelMat);
+    pouchR.position.set(0.16, 1.06, -0.21);
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.2), darkMat);
+    pack.position.set(0, 1.22, 0.26);
+    const padGeo = new THREE.BoxGeometry(0.22, 0.22, 0.28);
+    const padL = new THREE.Mesh(padGeo, armorMat);
+    padL.position.set(-0.4, 1.46, 0);
+    const padR = new THREE.Mesh(padGeo, armorMat);
+    padR.position.set(0.4, 1.46, 0);
+    this.bodyPivot.add(torso, chestRig, chestStripe, pouchL, pouchR, pack, padL, padR);
 
-    // Head + Visor
+    // Tactical Helmet + Colored Visor
     this.headPivot = new THREE.Group();
-    this.headPivot.position.set(0, 1.68, 0);
-    const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.38), armorMat);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.06), accentMat);
-    visor.position.set(0, 0.02, -0.19);
-    this.headPivot.add(helmet, visor);
+    this.headPivot.position.set(0, 1.72, 0);
+    const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.4), armorMat);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.42), darkMat);
+    brim.position.set(0, 0.12, -0.02);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.06), accentMat);
+    visor.position.set(0, 0.02, -0.2);
+    this.headPivot.add(helmet, brim, visor);
     this.bodyPivot.add(this.headPivot);
 
-    // Weapon Arm Pivot
+    // Articulated Weapon Arms + Multi-part Carbine
     this.weaponPivot = new THREE.Group();
-    this.weaponPivot.position.set(0.36, 1.32, -0.05);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.52), armorMat);
-    arm.position.set(0, -0.04, -0.2);
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.58), darkMat);
-    gun.position.set(-0.08, 0.02, -0.45);
-    const gunStrip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.35), accentMat);
-    gunStrip.position.set(-0.08, 0.05, -0.46);
-    this.weaponPivot.add(arm, gun, gunStrip);
+    this.weaponPivot.position.set(0.36, 1.36, -0.05);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.48), armorMat);
+    armR.position.set(0, -0.04, -0.18);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.46), armorMat);
+    armL.position.set(-0.46, -0.05, -0.24);
+    armL.rotation.y = -0.58;
+
+    const carbine = buildTacticalCarbine(armorMat, darkMat, steelMat, accentMat, reticleMat);
+    carbine.group.position.set(-0.1, 0.02, -0.44);
+    carbine.group.scale.setScalar(1.25);
+
+    this.weaponPivot.add(armR, armL, carbine.group);
     this.bodyPivot.add(this.weaponPivot);
 
     // Floating Name Tag
@@ -433,111 +576,264 @@ export function createEnemyVisual(type, id) {
   let baseFlashMat = null;
   let lockLine = null;
   let weakpointMesh = null;
+  let ringMesh = null;
+  let gyroMesh = null;
+  let rotorMeshes = null;
 
   if (type === 'stalker') {
-    const body = new THREE.Mesh(assets.stalkerGeo, assets.stalkerMat);
-    body.userData = { enemyId: id, isWeakpoint: false };
-    const ring = new THREE.Mesh(assets.stalkerRingGeo, assets.stalkerCoreMat);
-    ring.rotation.x = Math.PI / 2;
-    root.add(body, ring);
-    hitMeshes.push(body);
-    flashTarget = body;
+    // Sleek Quad-Thruster Recon Drone
+    const chassis = new THREE.Mesh(assets.stalkerChassisGeo, assets.stalkerMat);
+    chassis.userData = { enemyId: id, isWeakpoint: false };
+
+    const cowl = new THREE.Mesh(assets.stalkerCowlGeo, assets.stalkerAccentMat);
+    cowl.position.set(0, 0.16, 0.02);
+    cowl.userData = { enemyId: id, isWeakpoint: false };
+
+    // Front glowing red optic camera lens
+    const optic = new THREE.Mesh(assets.stalkerLensGeo, assets.stalkerCoreMat);
+    optic.position.set(0, 0.02, -0.46);
+    optic.userData = { enemyId: id, isWeakpoint: false };
+
+    // Angled side wing-pods
+    const wingL = new THREE.Mesh(assets.stalkerWingGeo, assets.stalkerMat);
+    wingL.position.set(-0.52, 0.04, 0);
+    wingL.rotation.z = 0.22;
+    wingL.userData = { enemyId: id, isWeakpoint: false };
+
+    const wingR = new THREE.Mesh(assets.stalkerWingGeo, assets.stalkerMat);
+    wingR.position.set(0.52, 0.04, 0);
+    wingR.rotation.z = -0.22;
+    wingR.userData = { enemyId: id, isWeakpoint: false };
+
+    root.add(chassis, cowl, optic, wingL, wingR);
+    hitMeshes.push(chassis, cowl, wingL, wingR);
+
+    // Four thruster nacelles with spinning rotor rings
+    rotorMeshes = [];
+    const podCoords = [
+      [-0.72, 0.12, -0.36],
+      [0.72, 0.12, -0.36],
+      [-0.72, 0.12, 0.36],
+      [0.72, 0.12, 0.36],
+    ];
+    for (const [px, py, pz] of podCoords) {
+      const pod = new THREE.Mesh(assets.stalkerPodGeo, assets.jugDarkMat);
+      pod.position.set(px, py, pz);
+      pod.userData = { enemyId: id, isWeakpoint: false };
+      const rotor = new THREE.Mesh(assets.stalkerRotorGeo, assets.stalkerRotorMat);
+      rotor.position.set(px, py + 0.09, pz);
+      root.add(pod, rotor);
+      hitMeshes.push(pod);
+      rotorMeshes.push(rotor);
+    }
+
+    ringMesh = optic;
+    flashTarget = chassis;
     baseFlashMat = assets.stalkerMat;
   } else if (type === 'tripod') {
-    const body = new THREE.Mesh(assets.tripodBodyGeo, assets.tripodMat);
-    body.position.y = 1.45;
-    body.userData = { enemyId: id, isWeakpoint: false };
+    // Tri-legged Tactical Turret Walker
+    const housing = new THREE.Mesh(assets.tripodBodyGeo, assets.tripodMat);
+    housing.position.y = 1.65;
+    housing.userData = { enemyId: id, isWeakpoint: false };
 
-    const head = new THREE.Mesh(assets.tripodHeadGeo, assets.tripodMat);
-    head.position.y = 2.05;
-    head.userData = { enemyId: id, isWeakpoint: false };
+    // Rotating central gyro-core
+    gyroMesh = new THREE.Mesh(assets.tripodGyroGeo, assets.tripodEyeMat);
+    gyroMesh.position.y = 2.15;
+    gyroMesh.userData = { enemyId: id, isWeakpoint: false };
 
-    const eye = new THREE.Mesh(assets.tripodHeadGeo, assets.tripodEyeMat);
-    eye.scale.set(0.48, 0.48, 0.48);
-    eye.position.set(0, 2.05, -0.22);
+    // Dual side stabilizer fins
+    const finL = new THREE.Mesh(assets.tripodFinGeo, assets.tripodTrimMat);
+    finL.position.set(-0.56, 1.85, 0.05);
+    finL.rotation.z = 0.18;
+    finL.userData = { enemyId: id, isWeakpoint: false };
 
-    root.add(body, head, eye);
-    hitMeshes.push(body, head);
+    const finR = new THREE.Mesh(assets.tripodFinGeo, assets.tripodTrimMat);
+    finR.position.set(0.56, 1.85, 0.05);
+    finR.rotation.z = -0.18;
+    finR.userData = { enemyId: id, isWeakpoint: false };
 
+    // Long sniper barrel + visible laser emitter lens
+    const barrel = new THREE.Mesh(assets.tripodBarrelGeo, assets.jugDarkMat);
+    barrel.position.set(0, 1.72, -0.78);
+    barrel.userData = { enemyId: id, isWeakpoint: false };
+
+    const emitter = new THREE.Mesh(assets.tripodEmitterGeo, assets.tripodEyeMat);
+    emitter.position.set(0, 1.72, -1.36);
+
+    root.add(housing, gyroMesh, finL, finR, barrel, emitter);
+    hitMeshes.push(housing, gyroMesh, finL, finR, barrel);
+
+    // Three articulated angled legs (hip + knee + shin + foot pad)
     for (let i = 0; i < 3; i++) {
       const ang = (i * Math.PI * 2) / 3;
-      const leg = new THREE.Mesh(assets.tripodLegGeo, assets.jugDarkMat);
-      leg.position.set(Math.sin(ang) * 0.56, 0.68, Math.cos(ang) * 0.56);
-      leg.rotation.z = -Math.sin(ang) * 0.25;
-      leg.rotation.x = Math.cos(ang) * 0.25;
-      leg.userData = { enemyId: id, isWeakpoint: false };
-      root.add(leg);
-      hitMeshes.push(leg);
+      const legGroup = new THREE.Group();
+      legGroup.rotation.y = ang;
+
+      const hip = new THREE.Mesh(assets.tripodHipGeo, assets.tripodTrimMat);
+      hip.position.set(0, 1.38, 0.56);
+      hip.rotation.x = 0.58;
+      hip.userData = { enemyId: id, isWeakpoint: false };
+
+      const knee = new THREE.Mesh(assets.tripodKneeGeo, assets.tripodMat);
+      knee.position.set(0, 1.05, 0.85);
+      knee.userData = { enemyId: id, isWeakpoint: false };
+
+      const shin = new THREE.Mesh(assets.tripodShinGeo, assets.jugDarkMat);
+      shin.position.set(0, 0.54, 0.78);
+      shin.rotation.x = -0.16;
+      shin.userData = { enemyId: id, isWeakpoint: false };
+
+      const foot = new THREE.Mesh(assets.tripodFootGeo, assets.tripodTrimMat);
+      foot.position.set(0, 0.06, 0.72);
+      foot.userData = { enemyId: id, isWeakpoint: false };
+
+      legGroup.add(hip, knee, shin, foot);
+      root.add(legGroup);
+      hitMeshes.push(hip, knee, shin, foot);
     }
 
     const lineGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 2.05, 0),
-      new THREE.Vector3(0, 2.05, -10),
+      new THREE.Vector3(0, 1.72, 0),
+      new THREE.Vector3(0, 1.72, -10),
     ]);
     lockLine = new THREE.Line(lineGeo, assets.tripodLineMat);
     lockLine.visible = false;
     lockLine.frustumCulled = false;
 
-    flashTarget = body;
+    flashTarget = housing;
     baseFlashMat = assets.tripodMat;
   } else {
-    // Juggernaut Mech or Warden Prime Boss
+    // Broad-Shouldered Bipedal Combat Mech (Juggernaut / Warden Prime Boss)
     const isBoss = type === 'warden';
     const armorMat = isBoss ? assets.wardenMat : assets.jugMat;
     const pauldronMat = isBoss ? assets.wardenGoldMat : assets.jugMat;
 
     const torso = new THREE.Mesh(assets.jugTorsoGeo, armorMat);
-    torso.position.y = 1.95;
+    torso.position.y = 2.02;
     torso.userData = { enemyId: id, isWeakpoint: false };
 
+    const upperChest = new THREE.Mesh(assets.jugChestPlateGeo, pauldronMat);
+    upperChest.position.set(0, 2.52, -0.46);
+    upperChest.userData = { enemyId: id, isWeakpoint: false };
+
     const head = new THREE.Mesh(assets.jugHeadGeo, isBoss ? assets.wardenGoldMat : assets.jugDarkMat);
-    head.position.set(0, 2.9, -0.05);
+    head.position.set(0, 2.92, -0.05);
     head.userData = { enemyId: id, isWeakpoint: false };
 
+    const visor = new THREE.Mesh(assets.jugVisorGeo, assets.wardenCannonGlowMat);
+    visor.position.set(0, 2.93, -0.34);
+
     const leftPauldron = new THREE.Mesh(assets.jugPauldronGeo, pauldronMat);
-    leftPauldron.position.set(-1.1, 2.35, 0);
+    leftPauldron.position.set(-1.14, 2.42, 0);
+    leftPauldron.rotation.z = 0.14;
     leftPauldron.userData = { enemyId: id, isWeakpoint: false };
 
     const rightPauldron = new THREE.Mesh(assets.jugPauldronGeo, pauldronMat);
-    rightPauldron.position.set(1.1, 2.35, 0);
+    rightPauldron.position.set(1.14, 2.42, 0);
+    rightPauldron.rotation.z = -0.14;
     rightPauldron.userData = { enemyId: id, isWeakpoint: false };
 
-    const leftArm = new THREE.Mesh(assets.jugArmGeo, assets.jugDarkMat);
-    leftArm.position.set(-1.12, 1.75, -0.35);
-    leftArm.userData = { enemyId: id, isWeakpoint: false };
+    // Twin Forearm-Mounted Rotary/Plasma Cannons
+    const leftForearm = new THREE.Mesh(assets.jugForearmGeo, assets.jugDarkMat);
+    leftForearm.position.set(-1.18, 1.72, -0.25);
+    leftForearm.userData = { enemyId: id, isWeakpoint: false };
+    const leftRotary = new THREE.Mesh(assets.jugRotaryGeo, assets.jugSteelMat);
+    leftRotary.position.set(-1.18, 1.72, -0.78);
+    leftRotary.userData = { enemyId: id, isWeakpoint: false };
+    const leftMuzzle = new THREE.Mesh(assets.jugMuzzleGeo, assets.jugCoreMat);
+    leftMuzzle.position.set(-1.18, 1.72, -1.2);
 
-    const rightArm = new THREE.Mesh(assets.jugArmGeo, assets.jugDarkMat);
-    rightArm.position.set(1.12, 1.75, -0.35);
-    rightArm.userData = { enemyId: id, isWeakpoint: false };
+    const rightForearm = new THREE.Mesh(assets.jugForearmGeo, assets.jugDarkMat);
+    rightForearm.position.set(1.18, 1.72, -0.25);
+    rightForearm.userData = { enemyId: id, isWeakpoint: false };
+    const rightRotary = new THREE.Mesh(assets.jugRotaryGeo, assets.jugSteelMat);
+    rightRotary.position.set(1.18, 1.72, -0.78);
+    rightRotary.userData = { enemyId: id, isWeakpoint: false };
+    const rightMuzzle = new THREE.Mesh(assets.jugMuzzleGeo, assets.jugCoreMat);
+    rightMuzzle.position.set(1.18, 1.72, -1.2);
 
-    const leftLeg = new THREE.Mesh(assets.jugLegGeo, assets.jugDarkMat);
-    leftLeg.position.set(-0.48, 0.62, 0);
-    leftLeg.userData = { enemyId: id, isWeakpoint: false };
+    // Armored Leg Greaves (Thigh + Greave + Boot)
+    const buildMechLeg = (lx) => {
+      const thigh = new THREE.Mesh(assets.jugThighGeo, assets.jugDarkMat);
+      thigh.position.set(lx, 1.05, 0);
+      thigh.userData = { enemyId: id, isWeakpoint: false };
+      const greave = new THREE.Mesh(assets.jugGreaveGeo, armorMat);
+      greave.position.set(lx, 0.5, -0.04);
+      greave.userData = { enemyId: id, isWeakpoint: false };
+      const boot = new THREE.Mesh(assets.jugBootGeo, assets.jugSteelMat);
+      boot.position.set(lx, 0.1, -0.08);
+      boot.userData = { enemyId: id, isWeakpoint: false };
+      root.add(thigh, greave, boot);
+      hitMeshes.push(thigh, greave, boot);
+    };
+    buildMechLeg(-0.5);
+    buildMechLeg(0.5);
 
-    const rightLeg = new THREE.Mesh(assets.jugLegGeo, assets.jugDarkMat);
-    rightLeg.position.set(0.48, 0.62, 0);
-    rightLeg.userData = { enemyId: id, isWeakpoint: false };
+    // Recessed Glowing Chest Reactor Core behind protective cage bars
+    const cavity = new THREE.Mesh(assets.jugCavityGeo, assets.jugDarkMat);
+    cavity.position.set(0, 1.96, -0.5);
+    cavity.userData = { enemyId: id, isWeakpoint: true };
 
-    // Glowing chest core weakpoint (2x damage)
     weakpointMesh = new THREE.Mesh(assets.jugCoreGeo, assets.jugCoreMat);
-    weakpointMesh.position.set(0, 1.95, -0.52);
+    weakpointMesh.position.set(0, 1.96, -0.54);
     weakpointMesh.userData = { enemyId: id, isWeakpoint: true };
+
+    const barTop = new THREE.Mesh(assets.jugCageBarGeo, assets.jugSteelMat);
+    barTop.position.set(0, 2.1, -0.64);
+    barTop.userData = { enemyId: id, isWeakpoint: true };
+    const barBot = new THREE.Mesh(assets.jugCageBarGeo, assets.jugSteelMat);
+    barBot.position.set(0, 1.82, -0.64);
+    barBot.userData = { enemyId: id, isWeakpoint: true };
 
     root.add(
       torso,
+      upperChest,
+      head,
+      visor,
+      leftPauldron,
+      rightPauldron,
+      leftForearm,
+      leftRotary,
+      leftMuzzle,
+      rightForearm,
+      rightRotary,
+      rightMuzzle,
+      cavity,
+      weakpointMesh,
+      barTop,
+      barBot
+    );
+    if (isBoss) {
+      // Twin shoulder plasma cannons
+      const leftCannon = new THREE.Mesh(assets.wardenShoulderGeo, assets.jugDarkMat);
+      leftCannon.position.set(-1.18, 2.94, -0.35);
+      leftCannon.userData = { enemyId: id, isWeakpoint: false };
+      const rightCannon = new THREE.Mesh(assets.wardenShoulderGeo, assets.jugDarkMat);
+      rightCannon.position.set(1.18, 2.94, -0.35);
+      rightCannon.userData = { enemyId: id, isWeakpoint: false };
+      const leftGlow = new THREE.Mesh(assets.coreBeaconGeo, assets.wardenCannonGlowMat);
+      leftGlow.position.set(-1.18, 2.94, -0.92);
+      const rightGlow = new THREE.Mesh(assets.coreBeaconGeo, assets.wardenCannonGlowMat);
+      rightGlow.position.set(1.18, 2.94, -0.92);
+      root.add(leftCannon, rightCannon, leftGlow, rightGlow);
+      hitMeshes.push(leftCannon, rightCannon);
+      root.scale.setScalar(ENEMY_TYPES.warden.scale || 2.2);
+    }
+    hitMeshes.push(
+      weakpointMesh,
+      cavity,
+      barTop,
+      barBot,
+      torso,
+      upperChest,
       head,
       leftPauldron,
       rightPauldron,
-      leftArm,
-      rightArm,
-      leftLeg,
-      rightLeg,
-      weakpointMesh
+      leftForearm,
+      leftRotary,
+      rightForearm,
+      rightRotary
     );
-    if (isBoss) {
-      root.scale.setScalar(ENEMY_TYPES.warden.scale || 2.2);
-    }
-    hitMeshes.push(weakpointMesh, torso, head, leftPauldron, rightPauldron, leftArm, rightArm, leftLeg, rightLeg);
 
     flashTarget = torso;
     baseFlashMat = armorMat;
@@ -550,6 +846,9 @@ export function createEnemyVisual(type, id) {
     baseFlashMat,
     lockLine,
     weakpointMesh,
+    ringMesh,
+    gyroMesh,
+    rotorMeshes,
     flashTimer: 0,
   };
 }
@@ -559,25 +858,72 @@ export function createDataTerminalVisual(id, x, y, z) {
   const root = new THREE.Group();
   root.position.set(x, y, z);
 
-  const base = new THREE.Mesh(assets.terminalBaseGeo, assets.terminalBodyMat);
-  base.position.y = 1.05;
-  base.userData = { terminalId: id };
+  const pedestal = new THREE.Mesh(assets.corePedestalGeo, assets.terminalBodyMat);
+  pedestal.position.y = 0.14;
+  pedestal.userData = { terminalId: id };
 
-  const screen = new THREE.Mesh(assets.terminalScreenGeo, assets.terminalRedMat);
-  screen.position.y = 1.35;
-  screen.userData = { terminalId: id };
+  const topCap = new THREE.Mesh(assets.corePedestalGeo, assets.terminalBodyMat);
+  topCap.position.y = 2.18;
+  topCap.userData = { terminalId: id };
 
-  const beacon = new THREE.Mesh(assets.terminalBeaconGeo, assets.terminalRedMat);
-  beacon.position.y = 2.55;
+  const hitMeshes = [pedestal, topCap];
+  const strutOffsets = [
+    [-0.46, -0.46],
+    [0.46, -0.46],
+    [-0.46, 0.46],
+    [0.46, 0.46],
+  ];
+  for (const [sx, sz] of strutOffsets) {
+    const strut = new THREE.Mesh(assets.coreStrutGeo, assets.terminalBodyMat);
+    strut.position.set(sx, 1.16, sz);
+    strut.userData = { terminalId: id };
+    root.add(strut);
+    hitMeshes.push(strut);
+  }
+
+  // Rotating glowing crystal inside the open cage
+  const crystal = new THREE.Mesh(assets.coreCrystalGeo, assets.terminalRedMat);
+  crystal.position.y = 1.16;
+  crystal.userData = { terminalId: id };
+
+  const beacon = new THREE.Mesh(assets.coreBeaconGeo, assets.terminalRedMat);
+  beacon.position.y = 2.62;
   beacon.userData = { terminalId: id };
 
-  root.add(base, screen, beacon);
+  root.add(pedestal, topCap, crystal, beacon);
+  hitMeshes.push(crystal, beacon);
   return {
     root,
-    base,
-    screen,
+    base: pedestal,
+    screen: crystal,
     beacon,
-    hitMeshes: [base, screen, beacon],
+    hitMeshes,
+    flashTimer: 0,
+  };
+}
+
+export function createExplosiveBarrelVisual(id, x, y, z) {
+  const assets = getSharedAssets();
+  const root = new THREE.Group();
+  root.position.set(x, y, z);
+
+  const body = new THREE.Mesh(assets.barrelBodyGeo, assets.barrelRedMat);
+  body.position.y = 0.625;
+  body.userData = { barrelId: id };
+
+  const band = new THREE.Mesh(assets.barrelBandGeo, assets.barrelBandMat);
+  band.position.y = 0.72;
+  band.userData = { barrelId: id };
+
+  const rim = new THREE.Mesh(assets.barrelRimGeo, assets.jugDarkMat);
+  rim.position.y = 1.22;
+  rim.userData = { barrelId: id };
+
+  root.add(body, band, rim);
+  return {
+    root,
+    body,
+    hitMeshes: [body, band, rim],
     flashTimer: 0,
   };
 }
@@ -646,7 +992,7 @@ export class EffectsPool {
     m.scale.set(1, 1, len);
     m.visible = true;
 
-    slot.maxLife = weaponId === 'PIERCING_RAILGUN' ? 0.22 : 0.08;
+    slot.maxLife = weaponId === 'PIERCING_RAILGUN' ? 0.25 : 0.11;
     slot.life = slot.maxLife;
   }
 
@@ -685,8 +1031,10 @@ export class EffectsPool {
             ? assets.orbWardenMat
             : o.kind === 'jug'
               ? assets.orbJugMat
-              : assets.orbTripodMat;
-        m.scale.setScalar(o.kind === 'warden' ? 1.45 : o.kind === 'jug' ? 1.25 : 1.0);
+              : o.kind === 'stalker'
+                ? assets.orbStalkerMat
+                : assets.orbTripodMat;
+        m.scale.setScalar(o.kind === 'warden' ? 1.45 : o.kind === 'jug' ? 1.25 : o.kind === 'stalker' ? 0.8 : 1.0);
       } else {
         m.visible = false;
       }
