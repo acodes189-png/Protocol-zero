@@ -701,6 +701,300 @@ html, body {
   color: var(--red);
 }
 
+/* Map Selector Button, Drawer & Stumble-Style Roulette Overlay */
+.map-picker-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 7px 9px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-main);
+  margin-top: 2px;
+}
+
+.map-picker-btn:hover {
+  border-color: var(--cyan);
+}
+
+.map-picker-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--panel-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--orange);
+  flex-shrink: 0;
+}
+
+.map-picker-swatch.swatch-random {
+  border-style: dashed;
+  border-color: var(--orange);
+}
+
+.map-picker-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.map-picker-kicker {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+}
+
+.map-picker-name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-picker-action {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--cyan);
+  border: 1px solid var(--border);
+  padding: 3px 6px;
+  border-radius: 2px;
+}
+
+.side-drawer-right {
+  left: auto;
+  right: 0;
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+
+.map-option-card {
+  background: var(--panel-inset);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-main);
+}
+
+.map-option-card:hover {
+  border-color: #475569;
+}
+
+.map-option-card.selected {
+  border-color: var(--cyan);
+}
+
+.map-option-bar {
+  width: 6px;
+  height: 38px;
+  border-radius: 1px;
+  flex-shrink: 0;
+}
+
+.map-option-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.map-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.map-option-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.map-option-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text-dim);
+}
+
+.map-option-card.selected .map-option-tag {
+  color: #0b0e13;
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.map-option-desc {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.roulette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 64px;
+  background: rgba(11, 14, 19, 0.72);
+  pointer-events: auto;
+}
+
+.roulette-frame {
+  width: min(680px, 94vw);
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--orange);
+  border-radius: 2px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.roulette-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.roulette-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: var(--cyan);
+}
+
+.roulette-status {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  color: var(--orange);
+}
+
+.roulette-status.locked {
+  color: var(--green);
+}
+
+.roulette-viewport {
+  position: relative;
+  height: 118px;
+  overflow: hidden;
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+.roulette-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  transform: translateX(-50%);
+  background: var(--orange);
+  z-index: 4;
+}
+
+.roulette-track {
+  position: absolute;
+  top: 11px;
+  left: 0;
+  display: flex;
+  gap: 12px;
+  will-change: transform;
+}
+
+.roulette-card {
+  width: 176px;
+  height: 94px;
+  flex-shrink: 0;
+  background: var(--panel-inset);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--cyan);
+  border-radius: 2px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.roulette-card.winner {
+  border-color: var(--green);
+  background: #17231e;
+}
+
+.roulette-card-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  color: var(--text-dim);
+}
+
+.roulette-card-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--text-main);
+}
+
+.roulette-card-sub {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.roulette-sub {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  color: var(--text-dim);
+}
+
+.map-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--panel-inset);
+  color: var(--cyan);
+}
+
 /* Overlays */
 .overlay {
   position: fixed;
@@ -1978,6 +2272,12 @@ body.touch-device .teammate-panel {
     right: 8px;
     padding: 4px 7px;
     font-size: 9px;
+  }
+  .map-badge {
+    display: none;
+  }
+  .roulette-overlay {
+    padding-top: 32px;
   }
   .hud-chip {
     min-width: 58px;

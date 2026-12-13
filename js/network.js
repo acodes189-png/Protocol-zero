@@ -180,6 +180,10 @@ export class NetworkManager {
     }
   }
 
+  sendMatchStart(mapId, difficulty) {
+    this.send({ type: 'match_start', mapId, difficulty });
+  }
+
   _emitError(msg) {
     this.callbacks.onError?.(msg);
   }

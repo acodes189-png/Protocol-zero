@@ -5,6 +5,60 @@ export const ARENA = {
   PLATFORM_HEIGHT: 2.6,
 };
 
+export const ARENA_MAP_ORDER = [
+  'HANGAR_ZERO',
+  'REACTOR_FOUNDRY',
+  'ARCTIC_OUTPOST',
+  'SKYBRIDGE_PLATFORM',
+];
+
+export const ARENA_MAPS = {
+  HANGAR_ZERO: {
+    id: 'HANGAR_ZERO',
+    name: 'HANGAR ZERO',
+    subtitle: 'Classic Aerospace Facility',
+    tag: 'CLASSIC FACILITY',
+    accentCss: '#38bdf8',
+    skyHex: 0xcbd5e1,
+    fogDensity: 0.008,
+    crateY: ARENA.PLATFORM_HEIGHT,
+    spawns: { host: [-5, 19], client: [5, 19] },
+  },
+  REACTOR_FOUNDRY: {
+    id: 'REACTOR_FOUNDRY',
+    name: 'REACTOR FOUNDRY',
+    subtitle: 'Smelter Yard & Molten Core Pit',
+    tag: 'HAZARD CORE',
+    accentCss: '#f59e0b',
+    skyHex: 0xd9b38c,
+    fogDensity: 0.0085,
+    crateY: ARENA.PLATFORM_HEIGHT,
+    spawns: { host: [-5, 20], client: [5, 20] },
+  },
+  ARCTIC_OUTPOST: {
+    id: 'ARCTIC_OUTPOST',
+    name: 'ARCTIC OUTPOST',
+    subtitle: 'Snowy Research Compound',
+    tag: 'WIDE SIGHTLINES',
+    accentCss: '#60a5fa',
+    skyHex: 0xdbeafe,
+    fogDensity: 0.0075,
+    crateY: 0,
+    spawns: { host: [-5, 21], client: [5, 21] },
+  },
+  SKYBRIDGE_PLATFORM: {
+    id: 'SKYBRIDGE_PLATFORM',
+    name: 'SKYBRIDGE PLATFORM',
+    subtitle: 'High-Altitude Rooftop Helipad',
+    tag: 'SNIPER TOWER',
+    accentCss: '#22c55e',
+    skyHex: 0xbae6fd,
+    fogDensity: 0.0065,
+    crateY: 2.8,
+    spawns: { host: [-5, 20], client: [5, 20] },
+  },
+};
+
 export const PLAYER = {
   RADIUS: 0.48,
   EYE_HEIGHT: 1.7,

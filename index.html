@@ -88,6 +88,14 @@
         <div id="mode-info-host" class="mode-context hidden">
           <span class="mode-kicker">2-PLAYER CO-OP HOST</span>
           <span class="mode-detail">Deploy squad room &amp; earn +50 CR per wave cleared</span>
+          <button id="btn-map-picker" class="map-picker-btn" type="button">
+            <span id="lobby-map-swatch" class="map-picker-swatch swatch-random">R</span>
+            <div class="map-picker-meta">
+              <span class="map-picker-kicker">ARENA MAP</span>
+              <span id="lobby-map-label" class="map-picker-name">RANDOM (ROULETTE)</span>
+            </div>
+            <span class="map-picker-action">CHANGE</span>
+          </button>
           <div id="host-room-box" class="room-box hidden">
             <span class="room-label">ROOM CODE</span>
             <div class="room-code-row">
@@ -153,6 +161,33 @@
         <div id="shop-boosters-grid" class="shop-grid"></div>
       </div>
     </aside>
+
+    <!-- Map Selector Slide-Over Modal -->
+    <aside id="map-picker-drawer" class="side-drawer side-drawer-right hidden" aria-label="Select Arena Map">
+      <div class="drawer-header">
+        <div>
+          <span class="drawer-kicker">2-PLAYER CO-OP ARENA</span>
+          <h2>SELECT ARENA MAP</h2>
+        </div>
+        <button id="btn-close-map-picker" class="btn-drawer-close" type="button" aria-label="Close Map Picker">&times;</button>
+      </div>
+      <div id="map-picker-list" class="drawer-list"></div>
+    </aside>
+  </div>
+
+  <!-- Stumble-Style Map Roulette Splash Overlay -->
+  <div id="roulette-overlay" class="roulette-overlay hidden">
+    <div class="roulette-frame">
+      <div class="roulette-head">
+        <span class="roulette-kicker">SECTOR DEPLOYMENT ROULETTE</span>
+        <span id="roulette-status" class="roulette-status">SELECTING ARENA...</span>
+      </div>
+      <div id="roulette-viewport" class="roulette-viewport">
+        <div class="roulette-needle"></div>
+        <div id="roulette-track" class="roulette-track"></div>
+      </div>
+      <div id="roulette-sub" class="roulette-sub">HOST-SYNCHRONIZED ARENA GENERATION</div>
+    </div>
   </div>
 
   <!-- Click to Play / Paused Pointer Lock Prompt -->
@@ -184,6 +219,7 @@
         <div class="wave-value-row">
           <span id="hud-wave" class="chip-value accent-cyan">1</span>
           <span id="hud-diff-badge" class="diff-badge diff-veteran">[VETERAN]</span>
+          <span id="hud-map-badge" class="map-badge">HANGAR ZERO</span>
         </div>
       </div>
       <div class="hud-chip">

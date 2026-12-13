@@ -1,6 +1,8 @@
 import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 import {
   ARENA,
+  ARENA_MAPS,
+  ARENA_MAP_ORDER,
   BARREL,
   CRATE_LIFETIME,
   CRATE_PICKUP_RADIUS,
@@ -61,6 +63,17 @@ const el = {
   roomCodeDisplay: document.getElementById('room-code-display'),
   btnCopyCode: document.getElementById('btn-copy-code'),
   btnCancelHost: document.getElementById('btn-cancel-host'),
+  btnMapPicker: document.getElementById('btn-map-picker'),
+  lobbyMapSwatch: document.getElementById('lobby-map-swatch'),
+  lobbyMapLabel: document.getElementById('lobby-map-label'),
+  mapPickerDrawer: document.getElementById('map-picker-drawer'),
+  btnCloseMapPicker: document.getElementById('btn-close-map-picker'),
+  mapPickerList: document.getElementById('map-picker-list'),
+  rouletteOverlay: document.getElementById('roulette-overlay'),
+  rouletteStatus: document.getElementById('roulette-status'),
+  rouletteViewport: document.getElementById('roulette-viewport'),
+  rouletteTrack: document.getElementById('roulette-track'),
+  rouletteSub: document.getElementById('roulette-sub'),
   hostStatus: document.getElementById('host-status'),
   joinCodeInput: document.getElementById('join-code-input'),
   joinStatus: document.getElementById('join-status'),
@@ -87,6 +100,7 @@ const el = {
   hudWaveLabel: document.getElementById('hud-wave-label'),
   hudWave: document.getElementById('hud-wave'),
   hudDiffBadge: document.getElementById('hud-diff-badge'),
+  hudMapBadge: document.getElementById('hud-map-badge'),
   hudEnemiesLabel: document.getElementById('hud-enemies-label'),
   hudEnemies: document.getElementById('hud-enemies'),
   hudKills: document.getElementById('hud-kills'),
@@ -332,7 +346,9 @@ let remoteName = 'ALLY';
 let remoteSkinId = 'STANDARD_ISSUE';
 let localMatchBoosters = null;
 let remoteMatchBoosters = null;
-let matchPhase = 'lobby'; // 'lobby' | 'playing' | 'gameover'
+let matchPhase = 'lobby'; // 'lobby' | 'roulette' | 'playing' | 'gameover'
+let selectedMapChoice = 'RANDOM'; // 'RANDOM' | mapId
+let activeMapId = 'HANGAR_ZERO';
 let lobbyParallaxX = 0;
 let lobbyParallaxY = 0;
 let shopFeedbackTimer = null;
@@ -655,6 +671,9 @@ function openDrawer(which) {
   } else if (which === 'shop') {
     renderShopDrawer();
     el.shopDrawer?.classList.remove('hidden');
+  } else if (which === 'map') {
+    renderMapPickerDrawer();
+    el.mapPickerDrawer?.classList.remove('hidden');
   }
   el.drawerBackdrop?.classList.remove('hidden');
 }
@@ -662,8 +681,212 @@ function openDrawer(which) {
 function closeDrawers() {
   el.skinsDrawer?.classList.add('hidden');
   el.shopDrawer?.classList.add('hidden');
+  el.mapPickerDrawer?.classList.add('hidden');
   el.drawerBackdrop?.classList.add('hidden');
 }
+
+function syncMapPickerButton() {
+  if (!el.lobbyMapLabel || !el.lobbyMapSwatch) return;
+  if (selectedMapChoice === 'RANDOM') {
+    el.lobbyMapLabel.textContent = 'RANDOM (ROULETTE)';
+    el.lobbyMapSwatch.textContent = 'R';
+    el.lobbyMapSwatch.className = 'map-picker-swatch swatch-random';
+    el.lobbyMapSwatch.style.background = '';
+    el.lobbyMapSwatch.style.borderColor = '';
+  } else {
+    const cfg = ARENA_MAPS[selectedMapChoice] || ARENA_MAPS.HANGAR_ZERO;
+    el.lobbyMapLabel.textContent = cfg.name;
+    el.lobbyMapSwatch.textContent = cfg.name[0];
+    el.lobbyMapSwatch.className = 'map-picker-swatch';
+    el.lobbyMapSwatch.style.borderColor = cfg.accentCss;
+    el.lobbyMapSwatch.style.color = cfg.accentCss;
+  }
+}
+
+function renderMapPickerDrawer() {
+  if (!el.mapPickerList) return;
+  el.mapPickerList.innerHTML = '';
+
+  const options = [
+    {
+      id: 'RANDOM',
+      name: 'RANDOM (ROULETTE)',
+      tag: 'DEFAULT',
+      desc: 'Spins the 4-sector arena roulette before deployment.',
+      accent: '#f59e0b',
+    },
+    ...ARENA_MAP_ORDER.map((id) => {
+      const m = ARENA_MAPS[id];
+      return { id: m.id, name: m.name, tag: m.tag, desc: m.subtitle, accent: m.accentCss };
+    }),
+  ];
+
+  for (const opt of options) {
+    const selected = selectedMapChoice === opt.id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `map-option-card${selected ? ' selected' : ''}`;
+    btn.innerHTML = `
+      <span class="map-option-bar" style="background:${opt.accent}"></span>
+      <div class="map-option-info">
+        <div class="map-option-top">
+          <span class="map-option-title">${opt.name}</span>
+          <span class="map-option-tag">${selected ? 'SELECTED' : opt.tag}</span>
+        </div>
+        <div class="map-option-desc">${opt.desc}</div>
+      </div>
+    `;
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playPickup();
+      selectedMapChoice = opt.id;
+      syncMapPickerButton();
+      closeDrawers();
+    });
+    el.mapPickerList.appendChild(btn);
+  }
+}
+
+function setActiveArenaMap(mapId) {
+  const cfg = ARENA_MAPS[mapId] || ARENA_MAPS.HANGAR_ZERO;
+  activeMapId = cfg.id;
+  if (arena.currentMapId !== cfg.id) {
+    arena.buildArena(cfg.id);
+  }
+  if (el.hudMapBadge) {
+    el.hudMapBadge.textContent = cfg.name;
+    el.hudMapBadge.style.borderColor = cfg.accentCss;
+  }
+}
+
+const roulette = {
+  active: false,
+  timer: 0,
+  duration: 2.5,
+  targetMapId: 'HANGAR_ZERO',
+  winnerIndex: 16,
+  startX: 0,
+  endX: 0,
+  centerOffset: 240,
+  cardStride: 188,
+  lastTickStep: -1,
+  lockedPlayed: false,
+  isReset: false,
+};
+
+function startMapRoulette(targetMapId, isReset = false) {
+  const cfg = ARENA_MAPS[targetMapId] || ARENA_MAPS.HANGAR_ZERO;
+  const targetIdx = Math.max(0, ARENA_MAP_ORDER.indexOf(cfg.id));
+
+  matchPhase = 'roulette';
+  roulette.active = true;
+  roulette.timer = 0;
+  roulette.targetMapId = cfg.id;
+  roulette.isReset = isReset;
+  roulette.lastTickStep = -1;
+  roulette.lockedPlayed = false;
+
+  if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
+  setTouchOverlayVisible(false);
+  el.pointerOverlay.classList.add('hidden');
+  el.gameoverOverlay.classList.add('hidden');
+  el.hud.classList.add('hidden');
+
+  // Build 24-card horizontal reel repeating the 4 maps (winner lands at index 16..19)
+  const winnerIndex = 16 + targetIdx;
+  roulette.winnerIndex = winnerIndex;
+
+  if (el.rouletteTrack) {
+    el.rouletteTrack.innerHTML = '';
+    for (let i = 0; i < 24; i++) {
+      const mCfg = ARENA_MAPS[ARENA_MAP_ORDER[i % ARENA_MAP_ORDER.length]];
+      const card = document.createElement('div');
+      card.className = 'roulette-card';
+      card.dataset.index = String(i);
+      card.style.borderTopColor = mCfg.accentCss;
+      card.innerHTML = `
+        <span class="roulette-card-tag">${mCfg.tag}</span>
+        <span class="roulette-card-title">${mCfg.name}</span>
+        <span class="roulette-card-sub">${mCfg.subtitle}</span>
+      `;
+      el.rouletteTrack.appendChild(card);
+    }
+  }
+
+  if (el.rouletteStatus) {
+    el.rouletteStatus.textContent = 'SPINNING SECTOR...';
+    el.rouletteStatus.classList.remove('locked');
+  }
+  if (el.rouletteSub) {
+    el.rouletteSub.textContent = isReset ? 'REDEPLOYING — SELECTING NEXT ARENA' : 'HOST-SYNCHRONIZED ARENA GENERATION';
+  }
+  el.rouletteOverlay?.classList.remove('hidden');
+
+  const vpWidth = el.rouletteViewport?.clientWidth || Math.min(640, window.innerWidth * 0.9);
+  roulette.centerOffset = vpWidth * 0.5 - 88;
+  roulette.startX = roulette.centerOffset - 1 * roulette.cardStride;
+  roulette.endX = roulette.centerOffset - winnerIndex * roulette.cardStride;
+
+  if (el.rouletteTrack) {
+    el.rouletteTrack.style.transform = `translate3d(${roulette.startX.toFixed(1)}px, 0, 0)`;
+  }
+  syncMusicState();
+}
+
+function updateMapRoulette(dt) {
+  if (!roulette.active) return;
+  roulette.timer += dt;
+
+  const spinDur = 1.95;
+  const tSpin = Math.min(1, roulette.timer / spinDur);
+  const ease = 1 - Math.pow(1 - tSpin, 3);
+  const curX = roulette.startX + (roulette.endX - roulette.startX) * ease;
+
+  if (el.rouletteTrack) {
+    el.rouletteTrack.style.transform = `translate3d(${curX.toFixed(1)}px, 0, 0)`;
+  }
+
+  const step = Math.round((roulette.centerOffset - curX) / roulette.cardStride);
+  if (step !== roulette.lastTickStep && tSpin < 1) {
+    roulette.lastTickStep = step;
+    audio.playRadioBeep(true);
+  }
+
+  if (tSpin >= 1 && !roulette.lockedPlayed) {
+    roulette.lockedPlayed = true;
+    const cfg = ARENA_MAPS[roulette.targetMapId] || ARENA_MAPS.HANGAR_ZERO;
+    if (el.rouletteStatus) {
+      el.rouletteStatus.textContent = `LOCKED: ${cfg.name}`;
+      el.rouletteStatus.classList.add('locked');
+    }
+    const winCard = el.rouletteTrack?.querySelector(`[data-index="${roulette.winnerIndex}"]`);
+    winCard?.classList.add('winner');
+    audio.playPickup();
+  }
+
+  if (roulette.timer >= roulette.duration) {
+    roulette.active = false;
+    el.rouletteOverlay?.classList.add('hidden');
+
+    // Build matching 3D arena geometry & AABB colliders before spawning both players
+    setActiveArenaMap(roulette.targetMapId);
+    resetMatchState();
+
+    const mapName = (ARENA_MAPS[activeMapId] || ARENA_MAPS.HANGAR_ZERO).name;
+    if (isTouchDevice) {
+      el.pointerOverlay.classList.add('hidden');
+      el.hud.classList.remove('hidden');
+      setTouchOverlayVisible(true);
+    } else {
+      el.pointerOverlay.classList.remove('hidden');
+      el.promptTitle.textContent = roulette.isReset ? `SECTOR LOCKED: ${mapName}` : `DEPLOY: ${mapName}`;
+      el.promptSubtitle.textContent = 'Click below to lock cursor and engage.';
+      el.btnEngage.textContent = 'CLICK TO PLAY';
+    }
+  }
+}
+
+syncMapPickerButton();
 
 function setLobbyMode(mode) {
   if (!['story', 'host', 'join'].includes(mode)) return;
@@ -963,8 +1186,12 @@ function resetMatchState() {
   const hName = role === 'host' ? localName : remoteName;
   const cName = role === 'client' ? localName : remoteName;
 
-  sim.players.host = createPlayerState('host', hName, -5, 19);
-  sim.players.client = createPlayerState('client', cName, 5, 19);
+  const mapCfg = ARENA_MAPS[activeMapId] || ARENA_MAPS.HANGAR_ZERO;
+  const hSpawn = mapCfg.spawns.host;
+  const cSpawn = mapCfg.spawns.client;
+
+  sim.players.host = createPlayerState('host', hName, hSpawn[0], hSpawn[1]);
+  sim.players.client = createPlayerState('client', cName, cSpawn[0], cSpawn[1]);
   if (role === 'host') {
     applyPlayerBoosters(sim.players.host, localMatchBoosters);
     applyPlayerBoosters(sim.players.client, remoteMatchBoosters);
@@ -981,8 +1208,8 @@ function resetMatchState() {
     reloadSeq: 0,
   };
 
-  clientState.players.host = createPlayerState('host', hName, -5, 19);
-  clientState.players.client = createPlayerState('client', cName, 5, 19);
+  clientState.players.host = createPlayerState('host', hName, hSpawn[0], hSpawn[1]);
+  clientState.players.client = createPlayerState('client', cName, cSpawn[0], cSpawn[1]);
   clientState.wave = 1;
   clientState.enemiesRemaining = 0;
   clientState.crate.active = false;
@@ -997,9 +1224,9 @@ function resetMatchState() {
   audio.resetMusicSequence();
   syncMusicState();
 
-  const mySpawnX = role === 'host' ? -5 : 5;
-  clientPredictedPos.set(mySpawnX, 0, 19);
-  camera.position.set(mySpawnX, PLAYER.EYE_HEIGHT, 19);
+  const mySpawn = role === 'host' ? hSpawn : cSpawn;
+  clientPredictedPos.set(mySpawn[0], 0, mySpawn[1]);
+  camera.position.set(mySpawn[0], PLAYER.EYE_HEIGHT, mySpawn[1]);
 
   if (teammateAvatar) {
     const ally = role === 'host' ? sim.players.client : sim.players.host;
@@ -1059,16 +1286,23 @@ const net = new NetworkManager({
     el.tmDot.style.background = role === 'host' ? 'var(--orange)' : 'var(--cyan)';
     el.tmHpFill.className = `bar-fill ${role === 'host' ? 'fill-orange' : 'fill-cyan'}`;
 
-    resetMatchState();
-    if (isTouchDevice) {
-      el.pointerOverlay.classList.add('hidden');
-      el.hud.classList.remove('hidden');
-      setTouchOverlayVisible(true);
+    if (role === 'host') {
+      const targetMap =
+        selectedMapChoice === 'RANDOM'
+          ? ARENA_MAP_ORDER[Math.floor(Math.random() * ARENA_MAP_ORDER.length)]
+          : selectedMapChoice;
+      net.sendMatchStart(targetMap, activeDifficulty);
+      startMapRoulette(targetMap, false);
     } else {
-      el.pointerOverlay.classList.remove('hidden');
-      el.promptTitle.textContent = 'TEAMMATE LINKED';
-      el.promptSubtitle.textContent = 'Click below to lock cursor and deploy into the arena.';
-      el.btnEngage.textContent = 'CLICK TO PLAY';
+      matchPhase = 'roulette';
+      roulette.active = false;
+      el.pointerOverlay.classList.add('hidden');
+      el.rouletteOverlay?.classList.remove('hidden');
+      if (el.rouletteStatus) {
+        el.rouletteStatus.textContent = 'AWAITING HOST MAP...';
+        el.rouletteStatus.classList.remove('locked');
+      }
+      syncMusicState();
     }
   },
 
@@ -1124,11 +1358,18 @@ const net = new NetworkManager({
     }
 
     if (role === 'client') {
-      if (msg.type === 'snap') {
+      if (msg.type === 'match_start') {
+        if (msg.difficulty && DIFFICULTY_SETTINGS[msg.difficulty]) {
+          activeDifficulty = msg.difficulty;
+          updateDifficultyBadges(activeDifficulty);
+        }
+        startMapRoulette(msg.mapId || 'HANGAR_ZERO', !!msg.isReset);
+      } else if (msg.type === 'snap') {
         applySnapshotOnClient(msg);
       } else if (msg.type === 'ev') {
         for (const ev of msg.list) handleClientEvent(ev);
       } else if (msg.type === 'reset') {
+        if (msg.mapId) setActiveArenaMap(msg.mapId);
         resetMatchState();
         if (!isTouchDevice && !pointerLocked) {
           el.pointerOverlay.classList.remove('hidden');
@@ -1211,8 +1452,14 @@ el.btnOpenShop?.addEventListener('click', () => {
   openDrawer('shop');
 });
 
+el.btnMapPicker?.addEventListener('click', () => {
+  audio.unlock();
+  openDrawer('map');
+});
+
 el.btnCloseSkins?.addEventListener('click', closeDrawers);
 el.btnCloseShop?.addEventListener('click', closeDrawers);
+el.btnCloseMapPicker?.addEventListener('click', closeDrawers);
 el.drawerBackdrop?.addEventListener('click', closeDrawers);
 
 el.btnMusicLobby?.addEventListener('click', handleMusicToggle);
@@ -1290,15 +1537,19 @@ el.pointerOverlay.addEventListener('click', requestPlayLock);
 el.btnPlayAgain.addEventListener('click', () => {
   if (role !== 'host') return;
   audio.unlock();
-  resetMatchState();
-  net.send({ type: 'reset' });
-  if (!isTouchDevice) {
-    renderer.domElement.requestPointerLock?.();
-  }
+  const nextMap =
+    selectedMapChoice === 'RANDOM'
+      ? ARENA_MAP_ORDER[Math.floor(Math.random() * ARENA_MAP_ORDER.length)]
+      : selectedMapChoice;
+  net.send({ type: 'match_start', mapId: nextMap, difficulty: activeDifficulty, isReset: true });
+  startMapRoulette(nextMap, true);
 });
 
 function returnToMainMenu() {
   net.destroy();
+  roulette.active = false;
+  el.rouletteOverlay?.classList.add('hidden');
+  setActiveArenaMap('HANGAR_ZERO');
   if (!isTouchDevice && document.pointerLockElement) document.exitPointerLock();
   setTouchOverlayVisible(false);
   clearAllEnemies(sim.enemies);
@@ -1818,6 +2069,46 @@ function updatePlayerSim(p, input, dt) {
     p.grounded = true;
   } else {
     p.grounded = false;
+  }
+
+  // Hazard pit check (e.g. Reactor Foundry glowing molten core pit -> 25 damage + edge respawn)
+  if (!p.downed && matchPhase === 'playing') {
+    const haz = arena.checkHazardZone(p.x, p.y, p.z);
+    if (haz && haz.hit) {
+      emitEvent({
+        k: 'boom',
+        x: +p.x.toFixed(2),
+        y: 0.45,
+        z: +p.z.toFixed(2),
+        c: 'orange',
+        big: false,
+      });
+      p.hp = Math.max(0, p.hp - haz.damage);
+      if (p.id === role) {
+        prevLocalHp = p.hp;
+        triggerDamageFlash();
+        showBanner(`MOLTEN CORE HAZARD! -${haz.damage} HP`, 1.8);
+      }
+      if (p.hp <= 0) {
+        if (gameMode === 'story') {
+          triggerStoryMissionFailed();
+          return;
+        }
+        const diff = getDiff();
+        p.downed = true;
+        p.downedTimer = diff.downedDuration;
+        p.reviveProgress = 0;
+        p.reloading = false;
+        emitEvent({ k: 'downed', who: p.id });
+      }
+      p.x = haz.respawnX;
+      p.y = haz.respawnY;
+      p.z = haz.respawnZ;
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 0;
+      p.grounded = false;
+    }
   }
 
   // Reloading
@@ -2643,7 +2934,7 @@ function spawnCenterWeaponCrate(forcedWeaponId = null) {
   const crateWeapon = forcedWeaponId || CRATE_WEAPON_IDS[Math.floor(Math.random() * CRATE_WEAPON_IDS.length)];
   sim.crate.active = true;
   sim.crate.x = 0;
-  sim.crate.y = ARENA.PLATFORM_HEIGHT;
+  sim.crate.y = arena.crateSpawnY ?? ARENA.PLATFORM_HEIGHT;
   sim.crate.z = 0;
   sim.crate.weaponId = crateWeapon;
   sim.crate.timer = CRATE_LIFETIME;
@@ -2719,6 +3010,7 @@ function updateWavesAndCrateOnHost(dt) {
 function startStoryCampaign() {
   gameMode = 'story';
   role = 'host';
+  setActiveArenaMap('HANGAR_ZERO');
 
   camera.remove(viewmodel.root);
   viewmodel = new WeaponViewmodel(camera, 0x2563eb, profile.equippedSkin);
@@ -3261,6 +3553,7 @@ function sendSnapshotFromHost() {
 
   net.send({
     type: 'snap',
+    m: activeMapId,
     df: activeDifficulty,
     hm: sim.players.host.maxHp,
     cm: sim.players.client.maxHp,
@@ -3275,6 +3568,9 @@ function sendSnapshotFromHost() {
 }
 
 function applySnapshotOnClient(snap) {
+  if (snap.m && ARENA_MAPS[snap.m] && arena.currentMapId !== snap.m && matchPhase === 'playing') {
+    setActiveArenaMap(snap.m);
+  }
   if (snap.df && DIFFICULTY_SETTINGS[snap.df] && snap.df !== activeDifficulty) {
     activeDifficulty = snap.df;
     updateDifficultyBadges(activeDifficulty);
@@ -3738,6 +4034,15 @@ function animate(now) {
     camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 8);
     camera.position.z += (dist - camera.position.z) * Math.min(1, dt * 8);
     camera.lookAt(0, ARENA.PLATFORM_HEIGHT + 1.18, 0);
+  } else if (matchPhase === 'roulette') {
+    // Stumble-style animated Map Roulette before match drop
+    viewmodel.root.visible = false;
+    lobbyShowcase.setVisible(false);
+    updateMapRoulette(dt);
+    syncMusicState();
+    const angle = timeSec * 0.25;
+    camera.position.set(Math.sin(angle) * 20, 10.5, Math.cos(angle) * 20);
+    camera.lookAt(0, 1.5, 0);
   } else {
     // Slow scenic orbit in gameover / victory background
     viewmodel.root.visible = false;
