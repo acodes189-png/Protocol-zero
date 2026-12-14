@@ -232,6 +232,7 @@ html, body {
 }
 
 .dock-tile {
+  position: relative;
   width: 68px;
   height: 68px;
   background: var(--panel-hud);
@@ -275,6 +276,25 @@ html, body {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.5px;
+}
+
+.dock-notif {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--red);
+  border: 1px solid #fca5a5;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .lobby-center-footer {
@@ -785,6 +805,129 @@ html, body {
   border-color: var(--border);
   color: var(--text-dim);
   cursor: not-allowed;
+}
+
+/* Daily Supply Spin Wheel */
+.daily-spin-card {
+  background: var(--panel-inset);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--orange);
+  border-radius: 2px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.daily-spin-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.daily-spin-head h3 {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  color: var(--text-main);
+}
+
+.daily-spin-status {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--green);
+  color: var(--green);
+  background: var(--bg-dark);
+}
+
+.daily-spin-status.cooldown {
+  border-color: var(--border);
+  color: var(--text-dim);
+}
+
+.spin-wheel-stage {
+  position: relative;
+  width: 204px;
+  height: 204px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.spin-pointer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 15px solid var(--orange);
+  z-index: 4;
+}
+
+.spin-wheel-rotor {
+  width: 192px;
+  height: 192px;
+  border-radius: 50%;
+  border: 2px solid #475569;
+  background: #0f1216;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.spin-wheel-rotor svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.btn-spin-free {
+  width: 100%;
+  background: var(--green);
+  border: 1px solid #4ade80;
+  border-radius: 2px;
+  padding: 8px 12px;
+  color: #0b0e13;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1.6px;
+  cursor: pointer;
+}
+
+.btn-spin-free:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-spin-free:disabled {
+  background: var(--bg-dark);
+  border-color: var(--border);
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+.daily-spin-result {
+  width: 100%;
+  background: var(--bg-dark);
+  border: 1px solid var(--orange);
+  border-radius: 2px;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--orange);
+  text-align: center;
 }
 
 .shop-feedback {

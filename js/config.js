@@ -433,6 +433,19 @@ export const SHOP_BOOSTERS = {
   },
 };
 
+export const DAILY_SPIN_KEY = 'pz_lastDailySpin';
+
+export const DAILY_SPIN_REWARDS = [
+  { id: 'CR_50', label: '50 CR', shortLabel: '50 CR', type: 'credits', amount: 50, weight: 24, color: '#1e293b', rarity: 'COMMON' },
+  { id: 'CR_100', label: '100 CR', shortLabel: '100 CR', type: 'credits', amount: 100, weight: 20, color: '#334155', rarity: 'COMMON' },
+  { id: 'CR_150', label: '150 CR', shortLabel: '150 CR', type: 'credits', amount: 150, weight: 14, color: '#2563eb', rarity: 'UNCOMMON' },
+  { id: 'BOOSTER_ARMOR', label: 'ARMOR +25 HP', shortLabel: '+25 HP', type: 'booster', boosterId: 'HEAVY_ARMOR', fallbackCr: 250, weight: 10, color: '#16a34a', rarity: 'PERK' },
+  { id: 'CR_200', label: '200 CR', shortLabel: '200 CR', type: 'credits', amount: 200, weight: 12, color: '#334155', rarity: 'UNCOMMON' },
+  { id: 'BOOSTER_RAILGUN', label: 'RAILGUN DROP', shortLabel: 'RAILGUN', type: 'booster', boosterId: 'RAILGUN_DROP', fallbackCr: 250, weight: 8, color: '#2563eb', rarity: 'PERK' },
+  { id: 'CR_300', label: '300 CR', shortLabel: '300 CR', type: 'credits', amount: 300, weight: 8, color: '#16a34a', rarity: 'RARE' },
+  { id: 'CR_500', label: '500 CR', shortLabel: '500 CR', type: 'credits', amount: 500, weight: 4, color: '#d97706', rarity: 'JACKPOT' },
+];
+
 export const NETWORK = {
   ROOM_PREFIX: 'PROTOCOL-ZERO-',
   CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',

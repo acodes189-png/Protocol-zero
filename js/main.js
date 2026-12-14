@@ -7,6 +7,8 @@ import {
   CRATE_LIFETIME,
   CRATE_PICKUP_RADIUS,
   CRATE_WEAPON_IDS,
+  DAILY_SPIN_KEY,
+  DAILY_SPIN_REWARDS,
   DIFFICULTY_SETTINGS,
   ECONOMY,
   ENEMY_TYPES,
@@ -53,6 +55,7 @@ const el = {
   btnMusicHud: document.getElementById('btn-music-hud'),
   btnOpenSkins: document.getElementById('btn-open-skins'),
   btnOpenShop: document.getElementById('btn-open-shop'),
+  shopSpinBadge: document.getElementById('shop-spin-badge'),
   lobbyEquippedSkinName: document.getElementById('lobby-equipped-skin-name'),
   tabModeStory: document.getElementById('tab-mode-story'),
   tabModeHost: document.getElementById('tab-mode-host'),
@@ -93,6 +96,10 @@ const el = {
   shopCrBalance: document.getElementById('shop-cr-balance'),
   btnCloseShop: document.getElementById('btn-close-shop'),
   shopFeedback: document.getElementById('shop-feedback'),
+  dailySpinStatus: document.getElementById('daily-spin-status'),
+  spinWheelRotor: document.getElementById('spin-wheel-rotor'),
+  btnDailySpin: document.getElementById('btn-daily-spin'),
+  dailySpinResult: document.getElementById('daily-spin-result'),
   shopSkinsGrid: document.getElementById('shop-skins-grid'),
   shopBoostersGrid: document.getElementById('shop-boosters-grid'),
 
@@ -789,12 +796,245 @@ function renderShopDrawer() {
   }
 }
 
+// ---------- Daily Supply Spin Wheel ----------
+const dailySpinState = {
+  spinning: false,
+  currentDeg: 0,
+  lastPegStep: 0,
+  rafId: null,
+};
+
+function getLastDailySpinTs() {
+  try {
+    const raw = localStorage.getItem(DAILY_SPIN_KEY);
+    const parsed = parseInt(raw || '0', 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function isDailySpinReady() {
+  const lastTs = getLastDailySpinTs();
+  if (!lastTs) return true;
+  const now = new Date();
+  if (new Date(lastTs).toDateString() !== now.toDateString()) return true;
+  if (now.getTime() - lastTs >= 86400000) return true;
+  return false;
+}
+
+function formatDailyCountdown() {
+  const now = new Date();
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+  const totalSec = Math.max(0, Math.floor((nextMidnight.getTime() - now.getTime()) / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function updateDailySpinUI() {
+  const ready = isDailySpinReady();
+  el.shopSpinBadge?.classList.toggle('hidden', !ready || dailySpinState.spinning);
+
+  if (el.btnDailySpin) {
+    if (dailySpinState.spinning) {
+      el.btnDailySpin.disabled = true;
+      el.btnDailySpin.textContent = 'SPINNING...';
+    } else if (ready) {
+      el.btnDailySpin.disabled = false;
+      el.btnDailySpin.textContent = 'SPIN FREE';
+    } else {
+      el.btnDailySpin.disabled = true;
+      el.btnDailySpin.textContent = `RESETS IN ${formatDailyCountdown()}`;
+    }
+  }
+
+  if (el.dailySpinStatus) {
+    if (dailySpinState.spinning) {
+      el.dailySpinStatus.textContent = 'SPINNING';
+      el.dailySpinStatus.classList.remove('cooldown');
+    } else if (ready) {
+      el.dailySpinStatus.textContent = 'FREE READY';
+      el.dailySpinStatus.classList.remove('cooldown');
+    } else {
+      el.dailySpinStatus.textContent = 'CLAIMED TODAY';
+      el.dailySpinStatus.classList.add('cooldown');
+    }
+  }
+}
+
+function buildDailySpinWheelSVG() {
+  if (!el.spinWheelRotor) return;
+  const count = DAILY_SPIN_REWARDS.length;
+  const sliceDeg = 360 / count;
+  const cx = 100;
+  const cy = 100;
+  const rOuter = 96;
+  const rPeg = 90;
+  const rText = 60;
+
+  let paths = '';
+  let pegs = '';
+  let labels = '';
+
+  for (let i = 0; i < count; i++) {
+    const reward = DAILY_SPIN_REWARDS[i];
+    const startAngleDeg = i * sliceDeg - sliceDeg / 2 - 90;
+    const endAngleDeg = startAngleDeg + sliceDeg;
+    const startRad = (startAngleDeg * Math.PI) / 180;
+    const endRad = (endAngleDeg * Math.PI) / 180;
+
+    const x1 = cx + rOuter * Math.cos(startRad);
+    const y1 = cy + rOuter * Math.sin(startRad);
+    const x2 = cx + rOuter * Math.cos(endRad);
+    const y2 = cy + rOuter * Math.sin(endRad);
+
+    paths += `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${rOuter} ${rOuter} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${reward.color}" stroke="#0f1216" stroke-width="1.8" />`;
+
+    // Rim peg at segment boundary
+    const px = cx + rPeg * Math.cos(startRad);
+    const py = cy + rPeg * Math.sin(startRad);
+    pegs += `<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="2.8" fill="#e2e8f0" stroke="#0f1216" stroke-width="1" />`;
+
+    // Radial label centered inside segment
+    const midDeg = i * sliceDeg;
+    const midRad = ((midDeg - 90) * Math.PI) / 180;
+    const lx = cx + rText * Math.cos(midRad);
+    const ly = cy + rText * Math.sin(midRad);
+    labels += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" fill="#f8fafc" font-family="Consolas, monospace" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${midDeg} ${lx.toFixed(2)} ${ly.toFixed(2)})">${reward.shortLabel}</text>`;
+  }
+
+  el.spinWheelRotor.innerHTML = `
+    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      ${paths}
+      ${pegs}
+      ${labels}
+      <circle cx="100" cy="100" r="20" fill="#0f1216" stroke="#f59e0b" stroke-width="2.5" />
+      <text x="100" y="101" fill="#f59e0b" font-family="Consolas, monospace" font-size="9" font-weight="900" text-anchor="middle" dominant-baseline="middle">ZERO</text>
+    </svg>
+  `;
+}
+
+function pickWeightedDailyRewardIndex() {
+  let total = 0;
+  for (const r of DAILY_SPIN_REWARDS) total += r.weight;
+  let roll = Math.random() * total;
+  for (let i = 0; i < DAILY_SPIN_REWARDS.length; i++) {
+    roll -= DAILY_SPIN_REWARDS[i].weight;
+    if (roll <= 0) return i;
+  }
+  return 0;
+}
+
+function grantDailySpinReward(reward) {
+  let message = '';
+  if (reward.type === 'credits') {
+    awardCredits(reward.amount);
+    if (reward.amount >= 300) audio.playRevive();
+    else audio.playPickup();
+    message = `SUPPLY DROP CLAIMED: +${reward.amount} CR!`;
+  } else if (reward.type === 'booster') {
+    if (profile.boosters[reward.boosterId]) {
+      awardCredits(reward.fallbackCr);
+      audio.playPickup();
+      message = `${reward.label} ALREADY ARMED — +${reward.fallbackCr} CR!`;
+    } else {
+      if (reward.boosterId === 'RAILGUN_DROP') {
+        profile.boosters.RAILGUN_DROP = true;
+        profile.boosters.RAPID_DROP = false;
+      } else {
+        profile.boosters[reward.boosterId] = true;
+      }
+      saveProfile();
+      audio.playRevive();
+      message = `PERK UNLOCKED: ${reward.label} ARMED!`;
+    }
+  }
+
+  if (el.dailySpinResult) {
+    el.dailySpinResult.textContent = message;
+    el.dailySpinResult.classList.remove('hidden');
+  }
+  setShopFeedback(message);
+  renderShopDrawer();
+}
+
+function spinDailySupplyWheel() {
+  if (dailySpinState.spinning || !isDailySpinReady()) return;
+  audio.unlock();
+
+  // Persist timestamp immediately so daily claim is locked cleanly
+  try {
+    localStorage.setItem(DAILY_SPIN_KEY, String(Date.now()));
+  } catch {}
+
+  const targetIdx = pickWeightedDailyRewardIndex();
+  const reward = DAILY_SPIN_REWARDS[targetIdx];
+  const sliceDeg = 360 / DAILY_SPIN_REWARDS.length; // 45 deg
+
+  const startAngle = dailySpinState.currentDeg;
+  const baseMod = ((startAngle % 360) + 360) % 360;
+  const desiredMod = ((360 - targetIdx * sliceDeg) % 360 + 360) % 360;
+  let deltaMod = (desiredMod - baseMod + 360) % 360;
+  if (deltaMod < 60) deltaMod += 360;
+
+  const extraRevs = (4 + Math.floor(Math.random() * 2)) * 360; // 4-5 full revolutions
+  const jitter = (Math.random() - 0.5) * (sliceDeg * 0.48); // stays inside winning slice
+  const endAngle = startAngle + extraRevs + deltaMod + jitter;
+
+  dailySpinState.spinning = true;
+  dailySpinState.lastPegStep = Math.floor((startAngle + sliceDeg * 0.5) / sliceDeg);
+  el.dailySpinResult?.classList.add('hidden');
+  updateDailySpinUI();
+
+  const durationMs = 3500;
+  const startTime = performance.now();
+
+  const stepFrame = (now) => {
+    const t = Math.min(1, (now - startTime) / durationMs);
+    const ease = 1 - Math.pow(1 - t, 3); // Smooth ease-out cubic
+    const cur = startAngle + (endAngle - startAngle) * ease;
+    dailySpinState.currentDeg = cur;
+
+    if (el.spinWheelRotor) {
+      el.spinWheelRotor.style.transform = `rotate(${cur.toFixed(2)}deg)`;
+    }
+
+    const pegStep = Math.floor((cur + sliceDeg * 0.5) / sliceDeg);
+    if (pegStep > dailySpinState.lastPegStep) {
+      dailySpinState.lastPegStep = pegStep;
+      audio.playSpinTick();
+    }
+
+    if (t < 1) {
+      dailySpinState.rafId = requestAnimationFrame(stepFrame);
+    } else {
+      dailySpinState.spinning = false;
+      dailySpinState.rafId = null;
+      grantDailySpinReward(reward);
+      updateDailySpinUI();
+    }
+  };
+
+  dailySpinState.rafId = requestAnimationFrame(stepFrame);
+}
+
+buildDailySpinWheelSVG();
+updateDailySpinUI();
+setInterval(() => {
+  if (matchPhase === 'lobby') {
+    updateDailySpinUI();
+  }
+}, 1000);
+
 function openDrawer(which) {
   closeDrawers();
   if (which === 'skins') {
     renderSkinsDrawer();
     el.skinsDrawer?.classList.remove('hidden');
   } else if (which === 'shop') {
+    updateDailySpinUI();
     renderShopDrawer();
     el.shopDrawer?.classList.remove('hidden');
   } else if (which === 'map') {
@@ -1707,6 +1947,10 @@ el.btnOpenSkins?.addEventListener('click', () => {
 el.btnOpenShop?.addEventListener('click', () => {
   audio.unlock();
   openDrawer('shop');
+});
+
+el.btnDailySpin?.addEventListener('click', () => {
+  spinDailySupplyWheel();
 });
 
 el.btnMapPicker?.addEventListener('click', () => {

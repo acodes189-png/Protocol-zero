@@ -54,6 +54,7 @@
         <span class="dock-label">SKINS</span>
       </button>
       <button id="btn-open-shop" class="dock-tile dock-tile-amber" type="button" title="Armory &amp; Skin Shop">
+        <span id="shop-spin-badge" class="dock-notif hidden">!</span>
         <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter">
           <path d="M4 7h16l-1.5 11h-13L4 7z" />
           <path d="M9 7V5a3 3 0 0 1 6 0v2" />
@@ -164,6 +165,21 @@
       </div>
       <div id="shop-feedback" class="shop-feedback hidden"></div>
       <div class="drawer-scroll">
+        <div id="daily-spin-card" class="daily-spin-card">
+          <div class="daily-spin-head">
+            <div>
+              <span class="shop-card-tag">FREE 24H QUARTERMASTER DROP</span>
+              <h3>DAILY SUPPLY SPIN</h3>
+            </div>
+            <span id="daily-spin-status" class="daily-spin-status">FREE READY</span>
+          </div>
+          <div class="spin-wheel-stage">
+            <div class="spin-pointer" aria-hidden="true"></div>
+            <div id="spin-wheel-rotor" class="spin-wheel-rotor"></div>
+          </div>
+          <button id="btn-daily-spin" class="btn-spin-free" type="button">SPIN FREE</button>
+          <div id="daily-spin-result" class="daily-spin-result hidden"></div>
+        </div>
         <div class="shop-section-title">OPERATOR &amp; WEAPON SKINS</div>
         <div id="shop-skins-grid" class="shop-grid"></div>
         <div class="shop-section-title">TACTICAL STARTER PACKS (1-MATCH)</div>

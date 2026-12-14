@@ -521,6 +521,13 @@ class ProceduralAudio {
     }
   }
 
+  playSpinTick() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    this._sweepOsc(now, 'triangle', 1650, 620, 0.028, 0.15);
+    this._noiseBurst(now, 0.015, 2800, 'highpass', 0.06);
+  }
+
   _sweepOsc(startTime, type, startFreq, endFreq, duration, volume) {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
