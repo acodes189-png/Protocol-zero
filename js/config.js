@@ -404,6 +404,21 @@ export const OPERATOR_SKINS = {
     rifleBody: 0x18181b,
     rifleAccent: 0x22c55e,
   },
+  GOLD_COMMANDER: {
+    id: 'GOLD_COMMANDER',
+    name: 'GOLD COMMANDER',
+    cost: 1500,
+    unlockedByDefault: false,
+    vipExclusive: true,
+    desc: 'VIP Command gold plating, obsidian trim, solar-gold optics.',
+    armor: 0xca8a04,
+    trim: 0x111827,
+    rig: 0x475569,
+    visor: 0xfacc15,
+    visorCss: '#facc15',
+    rifleBody: 0x1c1917,
+    rifleAccent: 0xfacc15,
+  },
 };
 
 export const SHOP_BOOSTERS = {

@@ -64,8 +64,12 @@
       </button>
     </div>
 
-    <!-- Bottom-Center Subtle Showcase Label (below character pedestal) -->
+    <!-- Bottom-Center Subtle Showcase Label & Live Preview Badge -->
     <div class="lobby-center-footer">
+      <div id="lobby-preview-badge" class="preview-badge hidden">
+        <span id="lobby-preview-title" class="preview-title">PREVIEWING: STANDARD ISSUE</span>
+        <span id="lobby-preview-state" class="preview-state">EQUIPPED</span>
+      </div>
       <span id="lobby-equipped-skin-name" class="skin-tag-pill">STANDARD ISSUE</span>
       <span class="rotate-hint">DRAG CHARACTER TO ROTATE 360°</span>
     </div>
@@ -146,6 +150,13 @@
         <button id="btn-close-skins" class="btn-drawer-close" type="button" aria-label="Close Skins">&times;</button>
       </div>
       <div id="skins-list" class="drawer-list"></div>
+      <div id="skins-preview-footer" class="drawer-preview-footer">
+        <div class="preview-footer-info">
+          <span id="skins-footer-name" class="preview-footer-name">STANDARD ISSUE</span>
+          <span id="skins-footer-status" class="preview-footer-status">EQUIPPED</span>
+        </div>
+        <button id="btn-skins-action" class="btn-preview-action" type="button" disabled>EQUIPPED</button>
+      </div>
     </aside>
 
     <!-- Armory & Skin Shop Slide-Over Drawer -->
@@ -184,6 +195,13 @@
         <div id="shop-skins-grid" class="shop-grid"></div>
         <div class="shop-section-title">TACTICAL STARTER PACKS (1-MATCH)</div>
         <div id="shop-boosters-grid" class="shop-grid"></div>
+      </div>
+      <div id="shop-preview-footer" class="drawer-preview-footer">
+        <div class="preview-footer-info">
+          <span id="shop-footer-name" class="preview-footer-name">STANDARD ISSUE</span>
+          <span id="shop-footer-status" class="preview-footer-status">EQUIPPED</span>
+        </div>
+        <button id="btn-shop-action" class="btn-preview-action" type="button" disabled>EQUIPPED</button>
       </div>
     </aside>
 

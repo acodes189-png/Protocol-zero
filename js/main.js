@@ -57,6 +57,9 @@ const el = {
   btnOpenShop: document.getElementById('btn-open-shop'),
   shopSpinBadge: document.getElementById('shop-spin-badge'),
   lobbyEquippedSkinName: document.getElementById('lobby-equipped-skin-name'),
+  lobbyPreviewBadge: document.getElementById('lobby-preview-badge'),
+  lobbyPreviewTitle: document.getElementById('lobby-preview-title'),
+  lobbyPreviewState: document.getElementById('lobby-preview-state'),
   tabModeStory: document.getElementById('tab-mode-story'),
   tabModeHost: document.getElementById('tab-mode-host'),
   tabModeJoin: document.getElementById('tab-mode-join'),
@@ -92,6 +95,9 @@ const el = {
   skinsDrawer: document.getElementById('skins-drawer'),
   btnCloseSkins: document.getElementById('btn-close-skins'),
   skinsList: document.getElementById('skins-list'),
+  skinsFooterName: document.getElementById('skins-footer-name'),
+  skinsFooterStatus: document.getElementById('skins-footer-status'),
+  btnSkinsAction: document.getElementById('btn-skins-action'),
   shopDrawer: document.getElementById('shop-drawer'),
   shopCrBalance: document.getElementById('shop-cr-balance'),
   btnCloseShop: document.getElementById('btn-close-shop'),
@@ -102,6 +108,9 @@ const el = {
   dailySpinResult: document.getElementById('daily-spin-result'),
   shopSkinsGrid: document.getElementById('shop-skins-grid'),
   shopBoostersGrid: document.getElementById('shop-boosters-grid'),
+  shopFooterName: document.getElementById('shop-footer-name'),
+  shopFooterStatus: document.getElementById('shop-footer-status'),
+  btnShopAction: document.getElementById('btn-shop-action'),
 
   pointerOverlay: document.getElementById('pointer-overlay'),
   roleBadge: document.getElementById('role-badge'),
@@ -215,6 +224,8 @@ let profile = {
   equippedSkin: 'STANDARD_ISSUE',
   boosters: { RAILGUN_DROP: false, HEAVY_ARMOR: false, RAPID_DROP: false },
 };
+let previewedSkinId = 'STANDARD_ISSUE';
+let activeDrawer = null;
 
 function loadProfile() {
   try {
@@ -261,6 +272,8 @@ function syncProfileUI() {
     el.lobbyEquippedSkinName.textContent = skin.name;
     el.lobbyEquippedSkinName.style.borderColor = skin.visorCss;
   }
+  updatePreviewBadgeUI();
+  renderDrawerActionFooter();
   if (el.lobbyActiveBoosters) {
     const armed = [];
     if (profile.boosters.HEAVY_ARMOR) armed.push('+25 ARMOR');
@@ -277,6 +290,7 @@ function syncProfileUI() {
 }
 
 loadProfile();
+previewedSkinId = profile.equippedSkin;
 if (el.playerName) el.playerName.value = profile.name;
 
 const lobbyShowcase = new LobbyOperatorShowcase(scene, profile.equippedSkin);
@@ -619,9 +633,95 @@ function setShopFeedback(msg, isError = false) {
   }, 2400);
 }
 
+function getSwatchHtml(skin) {
+  const hexArmor = `#${skin.armor.toString(16).padStart(6, '0')}`;
+  const hexTrim = `#${skin.trim.toString(16).padStart(6, '0')}`;
+  return `<span class="swatch-row-inline" title="Armor / Trim / Visor"><span class="swatch-bar" style="background:${hexArmor}"></span><span class="swatch-bar" style="background:${hexTrim}"></span><span class="swatch-bar" style="background:${skin.visorCss}"></span></span>`;
+}
+
+function updatePreviewBadgeUI() {
+  if (!el.lobbyPreviewBadge || !el.lobbyPreviewTitle || !el.lobbyPreviewState) return;
+  const isInspecting = activeDrawer === 'skins' || activeDrawer === 'shop';
+  if (!isInspecting) {
+    el.lobbyPreviewBadge.classList.add('hidden');
+    el.lobbyEquippedSkinName?.classList.remove('hidden');
+    return;
+  }
+
+  const skin = OPERATOR_SKINS[previewedSkinId] || OPERATOR_SKINS.STANDARD_ISSUE;
+  const owned = profile.unlockedSkins.includes(skin.id);
+  const equipped = profile.equippedSkin === skin.id;
+
+  el.lobbyPreviewTitle.textContent = `PREVIEWING: ${skin.name}`;
+  el.lobbyPreviewBadge.style.borderLeftColor = skin.visorCss;
+
+  if (equipped) {
+    el.lobbyPreviewState.textContent = 'EQUIPPED';
+    el.lobbyPreviewState.className = 'preview-state';
+  } else if (owned) {
+    el.lobbyPreviewState.textContent = 'OWNED';
+    el.lobbyPreviewState.className = 'preview-state state-owned';
+  } else if (skin.vipExclusive) {
+    el.lobbyPreviewState.textContent = `VIP EXCLUSIVE — ${skin.cost} CR`;
+    el.lobbyPreviewState.className = 'preview-state state-vip';
+  } else {
+    el.lobbyPreviewState.textContent = `LOCKED — ${skin.cost} CR`;
+    el.lobbyPreviewState.className = 'preview-state state-locked';
+  }
+
+  el.lobbyPreviewBadge.classList.remove('hidden');
+  el.lobbyEquippedSkinName?.classList.add('hidden');
+}
+
+function renderSingleActionFooter(nameEl, statusEl, actionBtn) {
+  if (!nameEl || !statusEl || !actionBtn) return;
+  const skin = OPERATOR_SKINS[previewedSkinId] || OPERATOR_SKINS.STANDARD_ISSUE;
+  const owned = profile.unlockedSkins.includes(skin.id);
+  const equipped = profile.equippedSkin === skin.id;
+  const canAfford = profile.credits >= skin.cost;
+
+  nameEl.textContent = skin.name;
+  if (equipped) {
+    statusEl.textContent = 'ACTIVE LOADOUT SKIN';
+    actionBtn.textContent = 'EQUIPPED';
+    actionBtn.className = 'btn-preview-action action-equipped';
+    actionBtn.disabled = true;
+  } else if (owned) {
+    statusEl.textContent = 'OWNED · READY TO EQUIP';
+    actionBtn.textContent = 'EQUIP';
+    actionBtn.className = 'btn-preview-action action-equip';
+    actionBtn.disabled = false;
+  } else {
+    statusEl.textContent = canAfford
+      ? skin.vipExclusive
+        ? 'VIP EXCLUSIVE · READY'
+        : 'AVAILABLE FOR UNLOCK'
+      : `NEED ${skin.cost} CR`;
+    actionBtn.textContent = `BUY & EQUIP (${skin.cost} CR)`;
+    actionBtn.className = 'btn-preview-action';
+    actionBtn.disabled = !canAfford;
+  }
+}
+
+function renderDrawerActionFooter() {
+  renderSingleActionFooter(el.skinsFooterName, el.skinsFooterStatus, el.btnSkinsAction);
+  renderSingleActionFooter(el.shopFooterName, el.shopFooterStatus, el.btnShopAction);
+}
+
+function previewSkin(skinId) {
+  const skin = OPERATOR_SKINS[skinId] || OPERATOR_SKINS.STANDARD_ISSUE;
+  previewedSkinId = skin.id;
+  lobbyShowcase.setSkin(skin.id);
+  updatePreviewBadgeUI();
+  renderDrawerActionFooter();
+  if (activeDrawer === 'skins') renderSkinsDrawer();
+  if (activeDrawer === 'shop') renderShopDrawer();
+}
+
 function equipSkin(skinId) {
   if (!OPERATOR_SKINS[skinId] || !profile.unlockedSkins.includes(skinId)) return false;
   profile.equippedSkin = skinId;
+  previewedSkinId = skinId;
   lobbyShowcase.setSkin(skinId);
   viewmodel.setSkin(skinId);
   saveProfile();
@@ -634,48 +734,88 @@ function equipSkin(skinId) {
   return true;
 }
 
+function purchaseAndEquipSkin(skinId) {
+  const skin = OPERATOR_SKINS[skinId];
+  if (!skin) return false;
+  if (profile.unlockedSkins.includes(skin.id)) {
+    return equipSkin(skin.id);
+  }
+  if (profile.credits < skin.cost) {
+    audio.playDowned();
+    setShopFeedback(`Need ${skin.cost} CR for ${skin.name}.`, true);
+    return false;
+  }
+  profile.credits -= skin.cost;
+  profile.unlockedSkins.push(skin.id);
+  profile.equippedSkin = skin.id;
+  previewedSkinId = skin.id;
+  lobbyShowcase.setSkin(skin.id);
+  viewmodel.setSkin(skin.id);
+  saveProfile();
+  renderSkinsDrawer();
+  renderShopDrawer();
+  audio.playRevive();
+  if (hostRoomOpen || clientWaitingInLobby) {
+    net.updateLocalLobbyInfo(profile.name, profile.equippedSkin);
+  }
+  setShopFeedback(`Unlocked & Equipped ${skin.name}!`);
+  return true;
+}
+
+function handlePreviewAction() {
+  audio.unlock();
+  const skin = OPERATOR_SKINS[previewedSkinId];
+  if (!skin) return;
+  if (profile.unlockedSkins.includes(skin.id)) {
+    if (profile.equippedSkin !== skin.id) {
+      equipSkin(skin.id);
+      if (activeDrawer === 'shop') setShopFeedback(`Equipped ${skin.name}.`);
+    }
+    return;
+  }
+  purchaseAndEquipSkin(skin.id);
+}
+
 function renderSkinsDrawer() {
   if (!el.skinsList) return;
   el.skinsList.innerHTML = '';
   for (const skin of Object.values(OPERATOR_SKINS)) {
     const owned = profile.unlockedSkins.includes(skin.id);
     const equipped = profile.equippedSkin === skin.id;
+    const isPreview = previewedSkinId === skin.id;
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `skin-item${equipped ? ' equipped' : ''}${!owned ? ' locked' : ''}`;
+    btn.className = `skin-item${equipped ? ' equipped' : ''}${!owned ? ' locked' : ''}${isPreview ? ' previewing' : ''}`;
 
-    const hexArmor = `#${skin.armor.toString(16).padStart(6, '0')}`;
-    const hexTrim = `#${skin.trim.toString(16).padStart(6, '0')}`;
-    const hexRifle = `#${skin.rifleAccent.toString(16).padStart(6, '0')}`;
-    const statusText = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `LOCKED · ${skin.cost} CR`;
+    const statusText = equipped
+      ? 'EQUIPPED'
+      : owned
+      ? 'OWNED'
+      : skin.vipExclusive
+      ? `VIP · ${skin.cost} CR`
+      : `LOCKED · ${skin.cost} CR`;
     const statusCls = equipped ? 'status-equipped' : owned ? 'status-owned' : 'status-locked';
 
     btn.innerHTML = `
       <div class="skin-item-top">
-        <span class="skin-name">${skin.name}</span>
+        <div class="skin-name-row">
+          <span class="skin-name">${skin.name}</span>
+          ${getSwatchHtml(skin)}
+        </div>
         <span class="skin-status ${statusCls}">${statusText}</span>
-      </div>
-      <div class="swatch-row">
-        <span class="swatch-box" style="background:${hexArmor}"></span>
-        <span class="swatch-box" style="background:${hexTrim}"></span>
-        <span class="swatch-box" style="background:${skin.visorCss}"></span>
-        <span class="swatch-box" style="background:${hexRifle}"></span>
       </div>
       <div class="skin-desc">${skin.desc}</div>
     `;
 
     btn.addEventListener('click', () => {
       audio.unlock();
-      if (owned) {
-        equipSkin(skin.id);
-      } else {
-        openDrawer('shop');
-        setShopFeedback(`Unlock ${skin.name} in the Armory Shop for ${skin.cost} CR.`, false);
-      }
+      audio.playSpinTick();
+      previewSkin(skin.id);
     });
     el.skinsList.appendChild(btn);
   }
+  renderDrawerActionFooter();
 }
 
 function renderShopDrawer() {
@@ -686,23 +826,28 @@ function renderShopDrawer() {
     if (skin.unlockedByDefault) continue;
     const owned = profile.unlockedSkins.includes(skin.id);
     const equipped = profile.equippedSkin === skin.id;
+    const isPreview = previewedSkinId === skin.id;
     const canAfford = profile.credits >= skin.cost;
 
     const card = document.createElement('div');
-    card.className = 'shop-card';
-    const hexArmor = `#${skin.armor.toString(16).padStart(6, '0')}`;
+    card.className = `shop-card${isPreview ? ' previewing' : ''}`;
 
     card.innerHTML = `
       <div class="shop-card-head">
-        <span class="shop-card-tag">OPERATOR + RIFLE SKIN</span>
-        <span class="shop-card-name">${skin.name}</span>
-        <div class="swatch-row">
-          <span class="swatch-box" style="background:${hexArmor}"></span>
-          <span class="swatch-box" style="background:${skin.visorCss}"></span>
+        <span class="shop-card-tag">${skin.vipExclusive ? 'VIP EXCLUSIVE SKIN' : 'OPERATOR + RIFLE SKIN'}</span>
+        <div class="shop-card-name-row">
+          <span class="shop-card-name">${skin.name}</span>
+          ${getSwatchHtml(skin)}
         </div>
         <span class="shop-card-desc">${skin.desc}</span>
       </div>
     `;
+
+    card.addEventListener('click', () => {
+      audio.unlock();
+      audio.playSpinTick();
+      previewSkin(skin.id);
+    });
 
     const actionBtn = document.createElement('button');
     actionBtn.type = 'button';
@@ -716,33 +861,21 @@ function renderShopDrawer() {
       if (!canAfford) actionBtn.disabled = true;
     }
 
-    actionBtn.addEventListener('click', () => {
+    actionBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       audio.unlock();
       if (owned) {
         equipSkin(skin.id);
         setShopFeedback(`Equipped ${skin.name}.`);
         return;
       }
-      if (profile.credits < skin.cost) {
-        audio.playDowned();
-        setShopFeedback(`Not enough CR for ${skin.name}!`, true);
-        return;
-      }
-      profile.credits -= skin.cost;
-      profile.unlockedSkins.push(skin.id);
-      profile.equippedSkin = skin.id;
-      lobbyShowcase.setSkin(skin.id);
-      viewmodel.setSkin(skin.id);
-      saveProfile();
-      renderSkinsDrawer();
-      renderShopDrawer();
-      audio.playRevive();
-      setShopFeedback(`Unlocked & Equipped ${skin.name}!`);
+      purchaseAndEquipSkin(skin.id);
     });
 
     card.appendChild(actionBtn);
     el.shopSkinsGrid.appendChild(card);
   }
+  renderDrawerActionFooter();
 
   el.shopBoostersGrid.innerHTML = '';
   for (const booster of Object.values(SHOP_BOOSTERS)) {
@@ -1030,25 +1163,36 @@ setInterval(() => {
 
 function openDrawer(which) {
   closeDrawers();
+  activeDrawer = which;
+  previewedSkinId = profile.equippedSkin;
   if (which === 'skins') {
+    el.drawerBackdrop?.classList.add('transparent-preview');
     renderSkinsDrawer();
     el.skinsDrawer?.classList.remove('hidden');
   } else if (which === 'shop') {
+    el.drawerBackdrop?.classList.add('transparent-preview');
     updateDailySpinUI();
     renderShopDrawer();
     el.shopDrawer?.classList.remove('hidden');
   } else if (which === 'map') {
+    el.drawerBackdrop?.classList.remove('transparent-preview');
     renderMapPickerDrawer();
     el.mapPickerDrawer?.classList.remove('hidden');
   }
+  updatePreviewBadgeUI();
   el.drawerBackdrop?.classList.remove('hidden');
 }
 
 function closeDrawers() {
+  activeDrawer = null;
+  previewedSkinId = profile.equippedSkin;
+  lobbyShowcase.setSkin(profile.equippedSkin);
   el.skinsDrawer?.classList.add('hidden');
   el.shopDrawer?.classList.add('hidden');
   el.mapPickerDrawer?.classList.add('hidden');
+  el.drawerBackdrop?.classList.remove('transparent-preview');
   el.drawerBackdrop?.classList.add('hidden');
+  updatePreviewBadgeUI();
 }
 
 function syncMapPickerButton() {
@@ -1962,6 +2106,8 @@ el.btnCloseSkins?.addEventListener('click', closeDrawers);
 el.btnCloseShop?.addEventListener('click', closeDrawers);
 el.btnCloseMapPicker?.addEventListener('click', closeDrawers);
 el.drawerBackdrop?.addEventListener('click', closeDrawers);
+el.btnSkinsAction?.addEventListener('click', handlePreviewAction);
+el.btnShopAction?.addEventListener('click', handlePreviewAction);
 
 el.btnMusicLobby?.addEventListener('click', handleMusicToggle);
 el.btnMusicHud?.addEventListener('click', handleMusicToggle);

@@ -503,6 +503,7 @@ export class LobbyOperatorShowcase {
 
     // Articulated 3D Operator standing on pedestal facing +Z (buildArticulatedOperatorMesh faces -Z, so rotate Y by PI)
     const skin = getOperatorSkin(skinId);
+    this.currentSkinId = skin.id;
     this.rig = buildArticulatedOperatorMesh(skin);
     this.trimMat.color.setHex(skin.visor);
 
@@ -530,8 +531,13 @@ export class LobbyOperatorShowcase {
 
   setSkin(skinId) {
     const skin = getOperatorSkin(skinId);
+    this.currentSkinId = skin.id;
     applySkinToOperatorMats(this.rig.mats, skinId);
     this.trimMat.color.setHex(skin.visor);
+  }
+
+  getSkinId() {
+    return this.currentSkinId;
   }
 
   rotateBy(deltaYaw) {

@@ -310,6 +310,54 @@ html, body {
   gap: 4px;
 }
 
+.preview-badge {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--cyan);
+  border-radius: 2px;
+  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 92vw;
+}
+
+.preview-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: var(--text-main);
+}
+
+.preview-state {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--panel-inset);
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+.preview-state.state-locked {
+  color: var(--orange);
+  border-color: var(--orange);
+}
+
+.preview-state.state-vip {
+  color: #facc15;
+  border-color: #ca8a04;
+}
+
+.preview-state.state-owned {
+  color: var(--green);
+  border-color: var(--green);
+}
+
 .skin-tag-pill {
   background: var(--panel-hud);
   border: 1px solid var(--border);
@@ -560,12 +608,17 @@ html, body {
   pointer-events: auto;
 }
 
+.drawer-backdrop.transparent-preview {
+  background: transparent;
+  pointer-events: none;
+}
+
 .side-drawer {
   position: fixed;
   top: 0;
   left: 0;
   bottom: 0;
-  width: 340px;
+  width: 332px;
   max-width: 92vw;
   z-index: 35;
   background: var(--panel-bg);
@@ -573,12 +626,12 @@ html, body {
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  padding: 16px;
-  gap: 12px;
+  padding: 14px;
+  gap: 10px;
 }
 
 .side-drawer-wide {
-  width: 400px;
+  width: 376px;
 }
 
 .drawer-header {
@@ -653,12 +706,22 @@ html, body {
   border-color: #475569;
 }
 
+.skin-item.previewing,
+.shop-card.previewing {
+  border-color: var(--orange);
+  background: #17202b;
+}
+
 .skin-item.equipped {
   border-color: var(--cyan);
 }
 
+.skin-item.equipped.previewing {
+  border-color: var(--cyan);
+}
+
 .skin-item.locked {
-  opacity: 0.72;
+  opacity: 0.86;
 }
 
 .skin-item-top {
@@ -668,11 +731,111 @@ html, body {
   gap: 8px;
 }
 
+.skin-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
 .skin-name {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 1.2px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shop-card-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.swatch-row-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.swatch-bar {
+  width: 11px;
+  height: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 1px;
+}
+
+.drawer-preview-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.preview-footer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.preview-footer-name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-footer-status {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: var(--text-dim);
+}
+
+.btn-preview-action {
+  background: var(--orange);
+  border: 1px solid #fbbf24;
+  border-radius: 2px;
+  padding: 8px 12px;
+  color: #0b0e13;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-preview-action.action-equip {
+  background: var(--cyan);
+  border-color: #7dd3fc;
+  color: #0b0e13;
+}
+
+.btn-preview-action.action-equipped {
+  background: var(--panel-inset);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  cursor: default;
+}
+
+.btn-preview-action:disabled:not(.action-equipped) {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .skin-status {
@@ -2604,6 +2767,20 @@ body.touch-device .teammate-panel {
     right: 8px;
     bottom: 8px;
     width: auto;
+  }
+  .side-drawer,
+  .side-drawer-wide {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 46vh;
+    max-height: 46vh;
+    border-right: none;
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
   }
   .shop-grid {
     grid-template-columns: 1fr;
