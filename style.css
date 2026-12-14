@@ -315,10 +315,113 @@ html, body {
 .lobby-bottom-right {
   bottom: 16px;
   right: 16px;
-  width: 320px;
+  width: 356px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.squad-roster-panel {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.squad-roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.squad-roster-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  color: var(--text-dim);
+}
+
+.squad-count-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--cyan);
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+
+.squad-roster-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.roster-slot {
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.roster-slot.filled {
+  background: var(--panel-inset);
+}
+
+.roster-slot.empty {
+  opacity: 0.48;
+}
+
+.roster-num {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.roster-skin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+.roster-name {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.roster-badge {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  padding: 1px 3px;
+  border-radius: 1px;
+  background: var(--panel-bg);
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  flex-shrink: 0;
+}
+
+.roster-badge.vip {
+  border-color: var(--orange);
+  color: var(--orange);
 }
 
 .mode-tabs {
@@ -1756,16 +1859,60 @@ input[type="text"]:focus {
 .fill-orange { background: var(--orange); }
 .fill-red { background: var(--red); }
 
-/* Teammate Panel */
+/* Squad Status Panel (Up to 10 Players) */
 .teammate-panel {
   position: fixed;
   top: 14px;
   left: 14px;
-  width: 200px;
+  width: 214px;
   background: var(--panel-hud);
   border: 1px solid var(--border);
   border-radius: 2px;
-  padding: 9px 11px;
+  padding: 8px 10px;
+}
+
+.hud-squad-alive {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--green);
+}
+
+.hud-squad-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 205px;
+  overflow: hidden;
+}
+
+.squad-hud-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.squad-hud-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.squad-hud-name {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-main);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.squad-hud-kills {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-dim);
 }
 
 .tm-header {
@@ -1944,6 +2091,15 @@ input[type="text"]:focus {
   font-family: var(--font-mono);
   font-size: 32px;
   color: var(--cyan);
+}
+
+.go-scoreboard-multi {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-bottom: 16px;
 }
 
 .go-scoreboard {

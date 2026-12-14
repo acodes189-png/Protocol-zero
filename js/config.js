@@ -1,3 +1,31 @@
+export const MAX_PLAYERS = 10;
+
+export const SQUAD_COLORS = [
+  '#38bdf8', // Slot 1 - Cyan (Host)
+  '#f59e0b', // Slot 2 - Amber
+  '#22c55e', // Slot 3 - Emerald
+  '#ef4444', // Slot 4 - Crimson
+  '#a855f7', // Slot 5 - Violet
+  '#ec4899', // Slot 6 - Magenta
+  '#14b8a6', // Slot 7 - Teal
+  '#eab308', // Slot 8 - Gold
+  '#6366f1', // Slot 9 - Indigo
+  '#fb923c', // Slot 10 - Tangerine
+];
+
+export const PLAYER_SPAWN_OFFSETS = [
+  [-10, 17.5],
+  [-5, 17.5],
+  [0, 17.5],
+  [5, 17.5],
+  [10, 17.5],
+  [-10, 23.5],
+  [-5, 23.5],
+  [0, 23.5],
+  [5, 23.5],
+  [10, 23.5],
+];
+
 export const ARENA = {
   SIZE: 60,
   HALF: 30,
@@ -74,7 +102,7 @@ export const PLAYER = {
   DAMAGE_GRACE_DURATION: 0.4,
   DOWNED_DURATION: 15.0,
   REVIVE_DURATION: 2.5,
-  REVIVE_RADIUS: 2.8,
+  REVIVE_RADIUS: 3.5,
   REVIVE_HP_RATIO: 0.5,
   WAVE_HEAL_HP: 25,
 };
@@ -409,7 +437,7 @@ export const NETWORK = {
   ROOM_PREFIX: 'PROTOCOL-ZERO-',
   CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
   CODE_LENGTH: 4,
-  SNAPSHOT_INTERVAL: 1 / 30,
-  INPUT_INTERVAL: 1 / 35,
+  SNAPSHOT_INTERVAL: 1 / 20, // 20 Hz batched snapshots (50ms)
+  INPUT_INTERVAL: 1 / 20,    // 20 Hz compact client input/state (50ms)
   MAX_SIM_DT: 0.05,
 };

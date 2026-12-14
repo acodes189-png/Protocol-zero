@@ -86,8 +86,8 @@
         </div>
 
         <div id="mode-info-host" class="mode-context hidden">
-          <span class="mode-kicker">2-PLAYER CO-OP HOST</span>
-          <span class="mode-detail">Deploy squad room &amp; earn +50 CR per wave cleared</span>
+          <span class="mode-kicker">10-PLAYER CO-OP SQUAD HOST</span>
+          <span class="mode-detail">Create a squad room (1–10 players) &amp; earn +50 CR per wave</span>
           <button id="btn-map-picker" class="map-picker-btn" type="button">
             <span id="lobby-map-swatch" class="map-picker-swatch swatch-random">R</span>
             <div class="map-picker-meta">
@@ -97,28 +97,37 @@
             <span class="map-picker-action">CHANGE</span>
           </button>
           <div id="host-room-box" class="room-box hidden">
-            <span class="room-label">ROOM CODE</span>
+            <span class="room-label">SQUAD ROOM CODE</span>
             <div class="room-code-row">
               <span id="room-code-display" class="room-code">----</span>
               <button id="btn-copy-code" class="btn btn-small" type="button">COPY</button>
-              <button id="btn-cancel-host" class="btn btn-small" type="button">CANCEL</button>
+              <button id="btn-cancel-host" class="btn btn-small" type="button">CLOSE</button>
             </div>
-            <div id="host-status" class="status-text pulse">Waiting for teammate...</div>
+            <div id="host-status" class="status-text pulse">Squad Open — Launch anytime (1–10 players)</div>
           </div>
         </div>
 
         <div id="mode-info-join" class="mode-context hidden">
-          <span class="mode-kicker">2-PLAYER CO-OP CLIENT</span>
+          <span class="mode-kicker">10-PLAYER CO-OP CLIENT</span>
           <div class="join-row">
             <input id="join-code-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
             <span class="join-hint">4-CHAR ROOM CODE</span>
           </div>
           <div id="join-status" class="status-text"></div>
         </div>
+
+        <!-- Live 10-Slot Squad Roster Grid (2x5) -->
+        <div id="squad-roster-panel" class="squad-roster-panel hidden">
+          <div class="squad-roster-head">
+            <span class="squad-roster-title">SQUAD ROSTER</span>
+            <span id="squad-count-badge" class="squad-count-badge">1 / 10</span>
+          </div>
+          <div id="squad-roster-grid" class="squad-roster-grid"></div>
+        </div>
       </div>
 
       <button id="btn-lobby-play" class="btn-play" type="button">
-        <span class="btn-play-main">PLAY</span>
+        <span id="lobby-play-main" class="btn-play-main">PLAY</span>
         <span id="lobby-play-sub" class="btn-play-sub">SINGLE PLAYER: STORY MODE</span>
       </button>
     </div>
@@ -294,20 +303,13 @@
       </div>
     </div>
 
-    <!-- Teammate Status (Top-Left) -->
+    <!-- Multi-Player Squad Status (Top-Left) -->
     <div id="teammate-panel" class="teammate-panel">
       <div class="tm-header">
-        <span id="tm-dot" class="tm-dot"></span>
-        <span id="tm-name" class="tm-name">TEAMMATE</span>
-        <span id="tm-state-tag" class="tm-tag hidden">DOWNED</span>
+        <span class="tm-name">SQUAD STATUS</span>
+        <span id="hud-squad-alive" class="hud-squad-alive">1/1</span>
       </div>
-      <div class="bar-track tm-track">
-        <div id="tm-hp-fill" class="bar-fill fill-orange" style="width: 100%"></div>
-      </div>
-      <div class="tm-meta">
-        <span id="tm-hp-text">100 HP</span>
-        <span id="tm-kills-text">0 KILLS</span>
-      </div>
+      <div id="hud-squad-list" class="hud-squad-list"></div>
     </div>
 
     <!-- Bottom-Left Player Vitals -->
@@ -383,16 +385,7 @@
         <span>WAVE REACHED</span>
         <strong id="go-wave">1</strong>
       </div>
-      <div class="go-scoreboard">
-        <div class="go-player">
-          <span id="go-p1-name" class="go-name accent-cyan">HOST</span>
-          <span id="go-p1-kills" class="go-kills">0 KILLS</span>
-        </div>
-        <div class="go-player">
-          <span id="go-p2-name" class="go-name accent-orange">CLIENT</span>
-          <span id="go-p2-kills" class="go-kills">0 KILLS</span>
-        </div>
-      </div>
+      <div id="go-scoreboard" class="go-scoreboard-multi"></div>
       <button id="btn-play-again" class="btn btn-primary">PLAY AGAIN</button>
       <div id="go-wait-msg" class="status-text hidden">Waiting for Host to restart mission...</div>
     </div>

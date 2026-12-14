@@ -302,30 +302,59 @@ export class WeaponViewmodel {
   }
 }
 
-function makeNameSprite(name, accentCss) {
+function createOverheadSprite() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
-  canvas.height = 64;
+  canvas.height = 84;
   const ctx = canvas.getContext('2d');
-
-  ctx.clearRect(0, 0, 256, 64);
-  ctx.fillStyle = '#0f1216';
-  ctx.fillRect(16, 12, 224, 40);
-  ctx.strokeStyle = accentCss;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(16, 12, 224, 40);
-
-  ctx.fillStyle = '#e2e8f0';
-  ctx.font = 'bold 23px Consolas, monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText((name || 'ALLY').slice(0, 14), 128, 33);
-
   const tex = new THREE.CanvasTexture(canvas);
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(2.1, 0.52, 1);
-  return sprite;
+  sprite.scale.set(2.2, 0.72, 1);
+  return { sprite, canvas, ctx, tex };
+}
+
+function redrawOverheadCanvas(ctx, tex, name, hpRatio, downed, dead, accentCss) {
+  ctx.clearRect(0, 0, 256, 84);
+
+  // Nametag plate
+  ctx.fillStyle = '#0f1216';
+  ctx.fillRect(16, 8, 224, 38);
+  ctx.strokeStyle = accentCss || '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(16, 8, 224, 38);
+
+  ctx.fillStyle = dead ? '#94a3b8' : '#e2e8f0';
+  ctx.font = 'bold 21px Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText((name || 'ALLY').slice(0, 14), 128, 28);
+
+  // Health bar track underneath
+  ctx.fillStyle = '#0f1216';
+  ctx.fillRect(28, 52, 200, 16);
+  ctx.strokeStyle = '#2a313c';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 52, 200, 16);
+
+  if (dead) {
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 11px Consolas, monospace';
+    ctx.fillText('KIA', 128, 60);
+  } else if (downed) {
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(30, 54, 196, 12);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 10px Consolas, monospace';
+    ctx.fillText('DOWNED', 128, 60);
+  } else {
+    const ratio = Math.max(0, Math.min(1, hpRatio));
+    const fillColor = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#f59e0b' : '#ef4444';
+    ctx.fillStyle = fillColor;
+    ctx.fillRect(30, 54, Math.round(196 * ratio), 12);
+  }
+
+  tex.needsUpdate = true;
 }
 
 function buildArticulatedOperatorMesh(skin) {
@@ -529,15 +558,17 @@ export class LobbyOperatorShowcase {
 }
 
 export class TeammateAvatar {
-  constructor(scene, isHostTeammate, skinId = 'STANDARD_ISSUE') {
+  constructor(scene, isHostTeammate, skinId = 'STANDARD_ISSUE', accentCssOverride = null) {
+    this.scene = scene;
     this.root = new THREE.Group();
     scene.add(this.root);
 
-    const accentCss = isHostTeammate ? '#2563eb' : '#ea580c';
+    const accentCss = accentCssOverride || (isHostTeammate ? '#2563eb' : '#ea580c');
     const skin = getOperatorSkin(skinId);
     const built = buildArticulatedOperatorMesh(skin);
 
     this.mats = built.mats;
+    this.currentSkinId = skin.id;
     this.bodyPivot = built.bodyPivot;
     this.leftLegPivot = built.leftLegPivot;
     this.rightLegPivot = built.rightLegPivot;
@@ -545,12 +576,17 @@ export class TeammateAvatar {
     this.weaponPivot = built.weaponPivot;
     this.root.add(this.bodyPivot);
 
-    // Floating Name Tag
+    // Floating Overhead Name Tag + Live Health Bar
     this.accentCss = accentCss;
-    this.currentName = '';
-    this.nameSprite = makeNameSprite('ALLY', accentCss);
-    this.nameSprite.position.set(0, 2.32, 0);
+    this.currentName = 'ALLY';
+    this._overheadKey = '';
+    const oh = createOverheadSprite();
+    this.nameSprite = oh.sprite;
+    this.overheadCtx = oh.ctx;
+    this.overheadTex = oh.tex;
+    this.nameSprite.position.set(0, 2.38, 0);
     this.root.add(this.nameSprite);
+    this._syncOverhead(1.0, false, false);
 
     this.targetPos = new THREE.Vector3();
     this.targetYaw = 0;
@@ -559,7 +595,23 @@ export class TeammateAvatar {
     this.prevPos = new THREE.Vector3();
   }
 
+  _syncOverhead(hpRatio, downed, dead) {
+    const pct = Math.max(0, Math.min(100, Math.round(hpRatio * 100)));
+    const key = `${this.currentName}|${this.accentCss}|${pct}|${downed ? 1 : 0}|${dead ? 1 : 0}`;
+    if (key === this._overheadKey) return;
+    this._overheadKey = key;
+    redrawOverheadCanvas(this.overheadCtx, this.overheadTex, this.currentName, hpRatio, downed, dead, this.accentCss);
+  }
+
+  setAccentCss(css) {
+    if (!css || css === this.accentCss) return;
+    this.accentCss = css;
+    this._overheadKey = '';
+  }
+
   setSkin(skinId) {
+    if (!skinId || skinId === this.currentSkinId) return;
+    this.currentSkinId = skinId;
     applySkinToOperatorMats(this.mats, skinId);
   }
 
@@ -567,12 +619,18 @@ export class TeammateAvatar {
     const clean = (name || 'ALLY').slice(0, 14);
     if (clean === this.currentName) return;
     this.currentName = clean;
-    this.root.remove(this.nameSprite);
-    this.nameSprite.material.map.dispose();
-    this.nameSprite.material.dispose();
-    this.nameSprite = makeNameSprite(clean, this.accentCss);
-    this.nameSprite.position.set(0, 2.32, 0);
-    this.root.add(this.nameSprite);
+    this._overheadKey = '';
+  }
+
+  dispose() {
+    this.scene?.remove(this.root);
+    this.root.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (obj.material.map) obj.material.map.dispose();
+        obj.material.dispose();
+      }
+    });
   }
 
   snapTo(x, y, z, yaw, pitch) {
@@ -608,17 +666,20 @@ export class TeammateAvatar {
     const speed = Math.hypot(dx, dz) / Math.max(dt, 0.001);
     this.prevPos.copy(this.root.position);
 
-    if (targetState.downed) {
+    const maxHp = targetState.maxHp || 100;
+    this._syncOverhead((targetState.hp || 0) / maxHp, !!targetState.downed, !!targetState.dead);
+
+    if (targetState.downed || targetState.dead) {
       // Collapse pose near floor
       this.bodyPivot.position.y = -0.35;
       this.bodyPivot.rotation.x = -Math.PI * 0.42;
       this.leftLegPivot.rotation.x = 0;
       this.rightLegPivot.rotation.x = 0;
-      this.nameSprite.position.y = 1.6;
+      this.nameSprite.position.y = 1.65;
     } else {
       this.bodyPivot.position.y = 0;
       this.bodyPivot.rotation.x = 0;
-      this.nameSprite.position.y = 2.32;
+      this.nameSprite.position.y = 2.38;
 
       if (speed > 0.6) {
         this.walkCycle += dt * Math.min(14, speed * 1.3);
@@ -638,6 +699,7 @@ export class TeammateAvatar {
 
 export class ReviveBeacon {
   constructor(scene) {
+    this.scene = scene;
     this.group = new THREE.Group();
     this.group.visible = false;
     scene.add(this.group);
@@ -687,6 +749,14 @@ export class ReviveBeacon {
       this.ringMat.color.setHex(0x00f0ff);
       this.cylMat.opacity = 0.18 + Math.sin(this.pulse) * 0.06;
     }
+  }
+
+  dispose() {
+    this.scene?.remove(this.group);
+    this.cylinder.geometry.dispose();
+    this.cylMat.dispose();
+    this.ring.geometry.dispose();
+    this.ringMat.dispose();
   }
 }
 
