@@ -139,6 +139,53 @@ html, body {
   font-size: 14px;
   font-weight: 800;
   color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.currency-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  vertical-align: middle;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.currency-icon-lg {
+  width: 20px;
+  height: 20px;
+}
+
+.currency-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.currency-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  background: #16a34a;
+  border: 1px solid #4ade80;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.currency-fallback-lg {
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
 }
 
 .callsign-bar {
@@ -815,6 +862,11 @@ html, body {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -948,6 +1000,11 @@ html, body {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   cursor: pointer;
 }
 

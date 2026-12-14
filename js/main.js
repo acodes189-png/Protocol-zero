@@ -167,6 +167,8 @@ const el = {
 
   gameoverOverlay: document.getElementById('gameover-overlay'),
   goWave: document.getElementById('go-wave'),
+  goRewardRow: document.getElementById('go-reward-row'),
+  goRewardVal: document.getElementById('go-reward-val'),
   goDiffBadge: document.getElementById('go-diff-badge'),
   goScoreboard: document.getElementById('go-scoreboard'),
   btnPlayAgain: document.getElementById('btn-play-again'),
@@ -180,6 +182,8 @@ const el = {
   storyStatsGrid: document.getElementById('story-stats-grid'),
   storyTotalTime: document.getElementById('story-total-time'),
   storyTotalKills: document.getElementById('story-total-kills'),
+  storyRewardRow: document.getElementById('story-reward-row'),
+  storyRewardVal: document.getElementById('story-reward-val'),
   btnRetryChapter: document.getElementById('btn-retry-chapter'),
   btnStoryMenu: document.getElementById('btn-story-menu'),
 
@@ -616,16 +620,39 @@ function consumeArmedBoosters() {
   return snap;
 }
 
+const CURRENCY_FALLBACK_ATTR =
+  'onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.classList.remove(\'hidden\');"';
+
+function currencyIconHtml(large = false) {
+  const iconCls = large ? 'currency-icon currency-icon-lg' : 'currency-icon';
+  const fbCls = large ? 'currency-fallback currency-fallback-lg hidden' : 'currency-fallback hidden';
+  return `<img src="./assets/currency-icon.png" class="${iconCls}" alt="Currency" ${CURRENCY_FALLBACK_ATTR} /><span class="${fbCls}" aria-hidden="true">$</span>`;
+}
+
+function currencyAmountHtml(amount, prefix = '', large = false) {
+  return `<span class="currency-inline">${currencyIconHtml(large)}<span>${prefix}${amount}</span></span>`;
+}
+
+let matchEarnedCredits = 0;
+
 function awardCredits(amount) {
   if (!Number.isFinite(amount) || amount <= 0) return;
-  profile.credits += Math.floor(amount);
+  const floored = Math.floor(amount);
+  profile.credits += floored;
+  if (matchPhase === 'playing') {
+    matchEarnedCredits += floored;
+  }
   saveProfile();
 }
 
-function setShopFeedback(msg, isError = false) {
+function setShopFeedback(msg, isError = false, isHtml = false) {
   if (!el.shopFeedback) return;
   if (shopFeedbackTimer) clearTimeout(shopFeedbackTimer);
-  el.shopFeedback.textContent = msg;
+  if (isHtml) {
+    el.shopFeedback.innerHTML = msg;
+  } else {
+    el.shopFeedback.textContent = msg;
+  }
   el.shopFeedback.classList.toggle('err', isError);
   el.shopFeedback.classList.remove('hidden');
   shopFeedbackTimer = setTimeout(() => {
@@ -662,10 +689,10 @@ function updatePreviewBadgeUI() {
     el.lobbyPreviewState.textContent = 'OWNED';
     el.lobbyPreviewState.className = 'preview-state state-owned';
   } else if (skin.vipExclusive) {
-    el.lobbyPreviewState.textContent = `VIP EXCLUSIVE — ${skin.cost} CR`;
+    el.lobbyPreviewState.innerHTML = `VIP EXCLUSIVE — ${currencyAmountHtml(skin.cost)}`;
     el.lobbyPreviewState.className = 'preview-state state-vip';
   } else {
-    el.lobbyPreviewState.textContent = `LOCKED — ${skin.cost} CR`;
+    el.lobbyPreviewState.innerHTML = `LOCKED — ${currencyAmountHtml(skin.cost)}`;
     el.lobbyPreviewState.className = 'preview-state state-locked';
   }
 
@@ -692,12 +719,12 @@ function renderSingleActionFooter(nameEl, statusEl, actionBtn) {
     actionBtn.className = 'btn-preview-action action-equip';
     actionBtn.disabled = false;
   } else {
-    statusEl.textContent = canAfford
-      ? skin.vipExclusive
-        ? 'VIP EXCLUSIVE · READY'
-        : 'AVAILABLE FOR UNLOCK'
-      : `NEED ${skin.cost} CR`;
-    actionBtn.textContent = `BUY & EQUIP (${skin.cost} CR)`;
+    if (canAfford) {
+      statusEl.textContent = skin.vipExclusive ? 'VIP EXCLUSIVE · READY' : 'AVAILABLE FOR UNLOCK';
+    } else {
+      statusEl.innerHTML = `NEED ${currencyAmountHtml(skin.cost)}`;
+    }
+    actionBtn.innerHTML = `BUY &amp; EQUIP ${currencyAmountHtml(skin.cost)}`;
     actionBtn.className = 'btn-preview-action';
     actionBtn.disabled = !canAfford;
   }
@@ -742,7 +769,7 @@ function purchaseAndEquipSkin(skinId) {
   }
   if (profile.credits < skin.cost) {
     audio.playDowned();
-    setShopFeedback(`Need ${skin.cost} CR for ${skin.name}.`, true);
+    setShopFeedback(`Need ${currencyAmountHtml(skin.cost)} for ${skin.name}.`, true, true);
     return false;
   }
   profile.credits -= skin.cost;
@@ -793,8 +820,8 @@ function renderSkinsDrawer() {
       : owned
       ? 'OWNED'
       : skin.vipExclusive
-      ? `VIP · ${skin.cost} CR`
-      : `LOCKED · ${skin.cost} CR`;
+      ? `VIP · ${currencyAmountHtml(skin.cost)}`
+      : `LOCKED · ${currencyAmountHtml(skin.cost)}`;
     const statusCls = equipped ? 'status-equipped' : owned ? 'status-owned' : 'status-locked';
 
     btn.innerHTML = `
@@ -857,7 +884,7 @@ function renderShopDrawer() {
     } else if (owned) {
       actionBtn.textContent = 'EQUIP';
     } else {
-      actionBtn.textContent = `BUY · ${skin.cost} CR`;
+      actionBtn.innerHTML = `BUY ${currencyAmountHtml(skin.cost)}`;
       if (!canAfford) actionBtn.disabled = true;
     }
 
@@ -899,7 +926,7 @@ function renderShopDrawer() {
       actionBtn.textContent = 'ARMED FOR NEXT MATCH';
       actionBtn.disabled = true;
     } else {
-      actionBtn.textContent = `BUY · ${booster.cost} CR`;
+      actionBtn.innerHTML = `BUY ${currencyAmountHtml(booster.cost)}`;
       if (!canAfford) actionBtn.disabled = true;
     }
 
@@ -908,7 +935,7 @@ function renderShopDrawer() {
       if (armed) return;
       if (profile.credits < booster.cost) {
         audio.playDowned();
-        setShopFeedback(`Need ${booster.cost} CR for ${booster.name}.`, true);
+        setShopFeedback(`Need ${currencyAmountHtml(booster.cost)} for ${booster.name}.`, true, true);
         return;
       }
       profile.credits -= booster.cost;
@@ -1030,12 +1057,22 @@ function buildDailySpinWheelSVG() {
     const py = cy + rPeg * Math.sin(startRad);
     pegs += `<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="2.8" fill="#e2e8f0" stroke="#0f1216" stroke-width="1" />`;
 
-    // Radial label centered inside segment
+    // Radial label + currency icon centered inside segment
     const midDeg = i * sliceDeg;
     const midRad = ((midDeg - 90) * Math.PI) / 180;
-    const lx = cx + rText * Math.cos(midRad);
-    const ly = cy + rText * Math.sin(midRad);
-    labels += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" fill="#f8fafc" font-family="Consolas, monospace" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${midDeg} ${lx.toFixed(2)} ${ly.toFixed(2)})">${reward.shortLabel}</text>`;
+    if (reward.type === 'credits') {
+      const iconR = 73;
+      const ix = cx + iconR * Math.cos(midRad);
+      const iy = cy + iconR * Math.sin(midRad);
+      labels += `<image href="./assets/currency-icon.png" x="${(ix - 7).toFixed(2)}" y="${(iy - 7).toFixed(2)}" width="14" height="14" transform="rotate(${midDeg} ${ix.toFixed(2)} ${iy.toFixed(2)})" />`;
+      const tx = cx + 52 * Math.cos(midRad);
+      const ty = cy + 52 * Math.sin(midRad);
+      labels += `<text x="${tx.toFixed(2)}" y="${ty.toFixed(2)}" fill="#f8fafc" font-family="Consolas, monospace" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${midDeg} ${tx.toFixed(2)} ${ty.toFixed(2)})">${reward.shortLabel}</text>`;
+    } else {
+      const lx = cx + rText * Math.cos(midRad);
+      const ly = cy + rText * Math.sin(midRad);
+      labels += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" fill="#f8fafc" font-family="Consolas, monospace" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${midDeg} ${lx.toFixed(2)} ${ly.toFixed(2)})">${reward.shortLabel}</text>`;
+    }
   }
 
   el.spinWheelRotor.innerHTML = `
@@ -1061,17 +1098,17 @@ function pickWeightedDailyRewardIndex() {
 }
 
 function grantDailySpinReward(reward) {
-  let message = '';
+  let messageHtml = '';
   if (reward.type === 'credits') {
     awardCredits(reward.amount);
     if (reward.amount >= 300) audio.playRevive();
     else audio.playPickup();
-    message = `SUPPLY DROP CLAIMED: +${reward.amount} CR!`;
+    messageHtml = `SUPPLY DROP CLAIMED: ${currencyAmountHtml(reward.amount, '+', true)}!`;
   } else if (reward.type === 'booster') {
     if (profile.boosters[reward.boosterId]) {
       awardCredits(reward.fallbackCr);
       audio.playPickup();
-      message = `${reward.label} ALREADY ARMED — +${reward.fallbackCr} CR!`;
+      messageHtml = `${reward.label} ALREADY ARMED — ${currencyAmountHtml(reward.fallbackCr, '+', true)}!`;
     } else {
       if (reward.boosterId === 'RAILGUN_DROP') {
         profile.boosters.RAILGUN_DROP = true;
@@ -1081,15 +1118,15 @@ function grantDailySpinReward(reward) {
       }
       saveProfile();
       audio.playRevive();
-      message = `PERK UNLOCKED: ${reward.label} ARMED!`;
+      messageHtml = `PERK UNLOCKED: ${reward.label} ARMED!`;
     }
   }
 
   if (el.dailySpinResult) {
-    el.dailySpinResult.textContent = message;
+    el.dailySpinResult.innerHTML = messageHtml;
     el.dailySpinResult.classList.remove('hidden');
   }
-  setShopFeedback(message);
+  setShopFeedback(messageHtml, false, true);
   renderShopDrawer();
 }
 
@@ -1614,8 +1651,12 @@ const comms = {
 };
 
 // ---------- Helpers ----------
-function showBanner(text, duration = 2.8) {
-  el.hudBanner.textContent = text;
+function showBanner(text, duration = 2.8, isHtml = false) {
+  if (isHtml) {
+    el.hudBanner.innerHTML = text;
+  } else {
+    el.hudBanner.textContent = text;
+  }
   el.hudBanner.classList.remove('hidden');
   bannerTimer = duration;
 }
@@ -1746,6 +1787,7 @@ function resetMatchState() {
   clientState.orbs.length = 0;
   effects.syncOrbs([]);
 
+  matchEarnedCredits = 0;
   sim.wave = 1;
   sim.waveState = 'intermission';
   sim.intermissionTimer = 1.6;
@@ -3793,6 +3835,7 @@ function startStoryCampaign() {
   camera.remove(viewmodel.root);
   viewmodel = new WeaponViewmodel(camera, 0x2563eb, profile.equippedSkin);
 
+  matchEarnedCredits = 0;
   story.chapterIndex = 0;
   story.totalTime = 0;
   story.totalKills = 0;
@@ -3979,7 +4022,7 @@ function completeCurrentStoryChapter() {
   const maxHp = p.maxHp || diff.playerMaxHp;
   p.hp = Math.min(maxHp, p.hp + diff.clearHeal);
   audio.playRevive();
-  showBanner(`STAGE ${ch.id} COMPLETE! +${diff.clearHeal} HP · +${ECONOMY.STORY_CHAPTER_CR} CR`, 2.8);
+  showBanner(`STAGE ${ch.id} COMPLETE! +${diff.clearHeal} HP · ${currencyAmountHtml(ECONOMY.STORY_CHAPTER_CR, '+')}`, 2.8, true);
   story.transitionTimer = 2.4;
 }
 
@@ -3999,6 +4042,10 @@ function triggerStoryMissionFailed() {
   el.storyEndTitle.textContent = 'MISSION FAILED';
   el.storyEndSub.textContent = `Fallen in Chapter ${ch.id}: ${ch.name}`;
   el.storyStatsGrid.classList.add('hidden');
+  if (el.storyRewardRow && el.storyRewardVal) {
+    el.storyRewardVal.innerHTML = currencyAmountHtml(matchEarnedCredits, '+');
+    el.storyRewardRow.classList.toggle('hidden', matchEarnedCredits <= 0);
+  }
   el.btnRetryChapter.classList.remove('hidden');
   updateDifficultyBadges(activeDifficulty);
   el.pointerOverlay.classList.add('hidden');
@@ -4025,6 +4072,10 @@ function triggerStoryMissionComplete() {
   el.storyEndTitle.textContent = 'MISSION COMPLETE';
   el.storyEndSub.textContent = 'Warden Prime neutralized. Hangar Zero secured.';
   el.storyStatsGrid.classList.remove('hidden');
+  if (el.storyRewardRow && el.storyRewardVal) {
+    el.storyRewardVal.innerHTML = currencyAmountHtml(matchEarnedCredits, '+');
+    el.storyRewardRow.classList.remove('hidden');
+  }
   el.btnRetryChapter.classList.add('hidden');
   updateDifficultyBadges(activeDifficulty);
   el.pointerOverlay.classList.add('hidden');
@@ -4270,7 +4321,7 @@ function handleLocalEvent(ev) {
       audio.playPickup();
       awardCredits(ECONOMY.WAVE_CLEAR_CR);
       const healAmt = ev.heal || getDiff().clearHeal;
-      showBanner(`WAVE ${ev.wave} CLEARED! +${healAmt} HP · +${ECONOMY.WAVE_CLEAR_CR} CR — WEAPON CRATE IN CENTER!`, 3.6);
+      showBanner(`WAVE ${ev.wave} CLEARED! +${healAmt} HP · ${currencyAmountHtml(ECONOMY.WAVE_CLEAR_CR, '+')} — WEAPON CRATE IN CENTER!`, 3.6, true);
       break;
     }
   }
@@ -4467,6 +4518,10 @@ function applySnapshotOnClient(snap) {
 // ---------- HUD & Modal Updates ----------
 function showGameOverModal(wave, scores = []) {
   el.goWave.textContent = wave;
+  if (el.goRewardRow && el.goRewardVal) {
+    el.goRewardVal.innerHTML = currencyAmountHtml(matchEarnedCredits, '+');
+    el.goRewardRow.classList.remove('hidden');
+  }
   if (el.goScoreboard) {
     el.goScoreboard.innerHTML = '';
     for (const s of scores) {

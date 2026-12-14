@@ -20,7 +20,8 @@
       <div class="title-strip">
         <span class="badge-mini">PROTOCOL: <span class="accent-cyan">ZERO</span></span>
         <div class="cr-pill" title="Operator Credits">
-          <span class="cr-label">CR</span>
+          <img src="./assets/currency-icon.png" class="currency-icon currency-icon-lg" alt="Currency" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');" />
+          <span class="currency-fallback currency-fallback-lg hidden" aria-hidden="true">$</span>
           <span id="lobby-cr-balance" class="cr-val">500</span>
         </div>
       </div>
@@ -87,12 +88,12 @@
       <div id="lobby-mode-box" class="lobby-mode-box">
         <div id="mode-info-story" class="mode-context">
           <span class="mode-kicker">4-CHAPTER CAMPAIGN</span>
-          <span class="mode-detail">Breach, Override, Reactor Hold &amp; Warden Prime (+150 CR/Stage)</span>
+          <span class="mode-detail">Breach, Override, Reactor Hold &amp; Warden Prime (+<span class="currency-inline"><img src="./assets/currency-icon.png" class="currency-icon" alt="Currency" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');" /><span class="currency-fallback hidden" aria-hidden="true">$</span>150</span>/Stage)</span>
         </div>
 
         <div id="mode-info-host" class="mode-context hidden">
           <span class="mode-kicker">10-PLAYER CO-OP SQUAD HOST</span>
-          <span class="mode-detail">Create a squad room (1–10 players) &amp; earn +50 CR per wave</span>
+          <span class="mode-detail">Create a squad room (1–10 players) &amp; earn +<span class="currency-inline"><img src="./assets/currency-icon.png" class="currency-icon" alt="Currency" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');" /><span class="currency-fallback hidden" aria-hidden="true">$</span>50</span> per wave</span>
           <button id="btn-map-picker" class="map-picker-btn" type="button">
             <span id="lobby-map-swatch" class="map-picker-swatch swatch-random">R</span>
             <div class="map-picker-meta">
@@ -167,8 +168,9 @@
           <h2>ARMORY SHOP</h2>
         </div>
         <div class="drawer-header-right">
-          <div class="cr-pill">
-            <span class="cr-label">CR</span>
+          <div class="cr-pill" title="Operator Credits">
+            <img src="./assets/currency-icon.png" class="currency-icon currency-icon-lg" alt="Currency" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');" />
+            <span class="currency-fallback currency-fallback-lg hidden" aria-hidden="true">$</span>
             <span id="shop-cr-balance" class="cr-val">500</span>
           </div>
           <button id="btn-close-shop" class="btn-drawer-close" type="button" aria-label="Close Shop">&times;</button>
@@ -419,6 +421,10 @@
         <span>WAVE REACHED</span>
         <strong id="go-wave">1</strong>
       </div>
+      <div id="go-reward-row" class="stat-highlight hidden">
+        <span>CREDITS EARNED</span>
+        <strong id="go-reward-val" class="currency-inline"></strong>
+      </div>
       <div id="go-scoreboard" class="go-scoreboard-multi"></div>
       <button id="btn-play-again" class="btn btn-primary">PLAY AGAIN</button>
       <div id="go-wait-msg" class="status-text hidden">Waiting for Host to restart mission...</div>
@@ -443,6 +449,10 @@
           <span class="go-name accent-orange">TOTAL KILLS</span>
           <span id="story-total-kills" class="go-kills">0</span>
         </div>
+      </div>
+      <div id="story-reward-row" class="stat-highlight hidden">
+        <span>CREDITS EARNED</span>
+        <strong id="story-reward-val" class="currency-inline"></strong>
       </div>
       <div class="story-end-actions">
         <button id="btn-retry-chapter" class="btn btn-primary">RETRY CHAPTER</button>
