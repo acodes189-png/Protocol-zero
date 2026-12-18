@@ -1,0 +1,22 @@
+{
+  "name": "protocol-zero",
+  "version": "1.0.0",
+  "description": "PROTOCOL: ZERO — 3D Co-Op Arena Shooter",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "game",
+    "3d",
+    "shooter",
+    "co-op"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
